@@ -203,7 +203,7 @@
     <div>
       <p class="eyebrow">Local voice coach for Phasmophobia</p>
       <h1 style="margin-top:16px">Ask out loud. Get the answer without leaving the game.</h1>
-      <p class="lead">Hold a key, say what you're stuck on, and SPECTRE answers in a small overlay in the corner of your screen, then tells you what to try next. It runs entirely on your PC: no account, no cloud, no subscription.</p>
+      <p class="lead">Hold a key, say what you're stuck on, and SPECTRE answers in a small overlay in the corner of your screen, then tells you what to try next. It runs entirely on your PC: no account, no cloud, no subscription. One installer sets everything up.</p>
       <div class="cta">
         <a class="btn primary" data-download href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
@@ -272,7 +272,7 @@
       </div>
       <div class="card">
         <h3>Starts and stops with the game</h3>
-        <p>A tiny watcher waits for the game to launch, starts SPECTRE, and closes it when you quit. Nothing heavy runs while you aren't playing.</p>
+        <p>A tiny watcher waits for the game to launch, starts SPECTRE, and closes it when you quit. Setup switches this on for you, and nothing heavy runs while you aren't playing.</p>
       </div>
       <div class="card">
         <h3>An overlay, not a window</h3>
@@ -347,6 +347,14 @@
       <p class="eyebrow">Questions</p>
       <h2>Good to know before you install</h2>
     </div>
+    <details>
+      <summary>Do I need to install anything else first?</summary>
+      <p>No. The installer is all you run. On first launch SPECTRE downloads everything it needs by itself, including the engine that runs the language model, and keeps it in its own folder. If you already have Ollama installed, SPECTRE uses yours.</p>
+    </details>
+    <details>
+      <summary>What does the first setup download?</summary>
+      <p>About 6 GB: the language model engine (1.8 GB), the language model (3.3 GB), a small search model, the speech model, and the Phasmophobia wiki and patch notes. It happens once. If it's interrupted, open SPECTRE again and it carries on with whatever is still missing.</p>
+    </details>
     <details>
       <summary>Does anything I say leave my computer?</summary>
       <p>No. Recording happens only while you hold the talk key, the audio is transcribed on your machine and then discarded, and the language model runs locally. SPECTRE has no account and sends no telemetry.</p>
