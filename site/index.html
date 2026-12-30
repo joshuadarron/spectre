@@ -35,6 +35,8 @@
   a:hover { color: #b6ffe8; }
   :focus-visible { outline: 2px solid var(--spectral); outline-offset: 3px; border-radius: 4px; }
   .wrap { width: min(1080px, 100% - 48px); margin-inline: auto; }
+  .hero .wrap > *, .grid > *, .install > *, ol.steps > li { min-width: 0; }
+  @media (max-width: 480px) { .wrap { width: calc(100% - 32px); } .btn { padding: 13px 18px; } }
   h1, h2, h3 { line-height: 1.15; margin: 0; letter-spacing: -0.015em; }
   h1 { font-size: clamp(2.2rem, 5.2vw, 3.6rem); font-weight: 700; }
   h2 { font-size: clamp(1.6rem, 3.2vw, 2.2rem); font-weight: 650; }
