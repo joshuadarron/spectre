@@ -1,0 +1,11 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm build && cargo build --release -p spectre-watcher -p spectre-cli"
+  },
+  "bundle": {
+    "resources": {
+      "../target/release/spectre-watcher.exe": "spectre-watcher.exe",
+      "../target/release/spectre-kb.exe": "spectre-kb.exe"
+    }
+  }
+}

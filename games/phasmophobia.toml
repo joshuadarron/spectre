@@ -1,0 +1,128 @@
+# Game profile for Phasmophobia.
+#
+# A profile is everything SPECTRE knows about a game before any source is
+# ingested: how to spot the running game, where its knowledge comes from, how
+# sources map onto knowledge categories, and which vocabulary helps speech
+# recognition. Add another game by dropping a new profile next to this one (or
+# in the user data folder under `games/`).
+
+id = "phasmophobia"
+name = "Phasmophobia"
+process_names = ["Phasmophobia.exe"]
+
+# Words whisper tends to mishear. Entity names found during ingestion (ghost
+# names, for instance) are appended automatically.
+glossary = [
+    "Phasmophobia", "EMF", "D.O.T.S.", "spirit box", "ghost orb", "ghost writing",
+    "ultraviolet", "freezing temperatures", "crucifix", "incense", "smudge",
+    "parabolic microphone", "Ouija board", "tarot cards", "monkey paw",
+    "voodoo doll", "sanity", "hunt", "cursed possession", "Tanglewood",
+    "Sunny Meadows", "Bleasdale", "Grafton", "Ridgeview", "Edgefield",
+]
+
+[[categories]]
+id = "ghosts"
+name = "Ghosts and abilities"
+[[categories]]
+id = "evidence"
+name = "Evidence and identification"
+[[categories]]
+id = "hunting"
+name = "Hunting mechanics"
+[[categories]]
+id = "equipment"
+name = "Equipment and tools"
+[[categories]]
+id = "maps"
+name = "Maps and locations"
+[[categories]]
+id = "cursed"
+name = "Cursed possessions"
+[[categories]]
+id = "updates"
+name = "Game updates and patch notes"
+[[categories]]
+id = "community"
+name = "Community testing and experiments"
+
+# First matching rule wins. `wiki_categories` matches a page's wiki category
+# names, `title` is a regular expression over the page title.
+[[category_rules]]
+category = "updates"
+title = '^\d+(\.\d+)+$|[Uu]pdate'
+[[category_rules]]
+category = "ghosts"
+wiki_categories = ["Ghosts"]
+[[category_rules]]
+category = "evidence"
+wiki_categories = ["Evidence"]
+[[category_rules]]
+category = "cursed"
+wiki_categories = ["Cursed Possessions", "Cursed possessions"]
+[[category_rules]]
+category = "equipment"
+wiki_categories = ["Equipment", "Starter Equipment", "Optional Equipment", "Truck Equipment"]
+[[category_rules]]
+category = "maps"
+wiki_categories = ["Maps", "Locations", "Small maps", "Medium maps", "Large maps"]
+[[category_rules]]
+category = "hunting"
+title = '(?i)hunt|sanity|hiding|death'
+[[category_rules]]
+category = "community"
+title = '(?i)^Guides|misconception'
+
+# Sources pulled by `spectre-kb sync` and the sync button in settings.
+[[sources]]
+kind = "mediawiki"
+url = "https://phasmophobia.fandom.com/api.php"
+authority = "wiki"
+exclude_titles = [
+    "Main Page", "Media", "Contests and giveaways", "Third-party tools",
+    "Phasmophobia Map Concepts: The Writer's Corner", "Site Map", "Cosmetics",
+]
+
+[[sources]]
+kind = "steam_news"
+appid = 739630
+authority = "official"
+category = "updates"
+
+# Identification assistance: which entities exist and which observable traits
+# each one has. The table itself is not stored here; it is read from the
+# ingested wiki pages so it tracks the game as the wiki is updated.
+[identification]
+entity_noun = "ghost"
+trait_noun = "evidence"
+entity_wiki_category = "Ghosts"
+# CSS selector, relative to a wiki page, whose link titles name the traits.
+trait_selector = "aside.portable-infobox [data-source^='Evidence'] a"
+
+# Traits an entity always shows on top of the ones in its infobox. The wiki's
+# Evidence page: "The Mimic will always produce Ghost Orbs in addition to its
+# chosen evidences."
+[[identification.always_shows]]
+entity = "The Mimic"
+trait = "Ghost Orb"
+
+[[identification.traits]]
+name = "EMF Level 5"
+aliases = ["emf level 5", "emf level five", "emf 5", "emf five", "emf reader", "emf"]
+[[identification.traits]]
+name = "D.O.T.S. Projector"
+aliases = ["d.o.t.s. projector", "dots projector", "d.o.t.s", "dots", "dot projector", "dots silhouette"]
+[[identification.traits]]
+name = "Ghost Orb"
+aliases = ["ghost orbs", "ghost orb", "orbs", "orb"]
+[[identification.traits]]
+name = "Ultraviolet"
+aliases = ["ultraviolet", "uv", "fingerprints", "fingerprint", "handprints", "handprint", "footprints"]
+[[identification.traits]]
+name = "Ghost Writing"
+aliases = ["ghost writing", "writing", "ghost book", "the book"]
+[[identification.traits]]
+name = "Freezing Temperatures"
+aliases = ["freezing temperatures", "freezing temps", "freezing", "freezing temperature", "cold breath"]
+[[identification.traits]]
+name = "Spirit Box"
+aliases = ["spirit box", "spiritbox", "spirit-box"]

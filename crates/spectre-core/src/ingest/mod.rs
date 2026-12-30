@@ -1,0 +1,421 @@
+//! Source Manager: importing, updating and removing knowledge sources.
+
+pub mod files;
+pub mod html;
+pub mod mediawiki;
+pub mod steam;
+pub mod youtube;
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::game::{DefaultSource, GameProfile};
+use crate::kb::store::SourceRow;
+use crate::kb::{Document, Ingested, KnowledgeBase, Section};
+
+/// Metadata a person can attach when adding a source. Anything left empty is
+/// inferred from the source itself.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AddOptions {
+    pub title: Option<String>,
+    /// official, wiki, community or user.
+    pub authority: Option<String>,
+    pub category: Option<String>,
+    pub game_version: Option<String>,
+    pub published_at: Option<String>,
+    /// The original address of a local file (a saved transcript's video, say),
+    /// stored in place of the file path.
+    pub url: Option<String>,
+}
+
+pub const AUTHORITIES: &[&str] = &["official", "wiki", "community", "user"];
+
+/// Totals from syncing a collection of sources.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SyncReport {
+    pub added: usize,
+    pub updated: usize,
+    pub unchanged: usize,
+    pub duplicates: usize,
+    pub empty: usize,
+    pub removed: usize,
+    /// `(title, reason)` for each source that could not be imported.
+    pub failed: Vec<(String, String)>,
+}
+
+impl SyncReport {
+    pub fn merge(&mut self, other: SyncReport) {
+        self.added += other.added;
+        self.updated += other.updated;
+        self.unchanged += other.unchanged;
+        self.duplicates += other.duplicates;
+        self.empty += other.empty;
+        self.removed += other.removed;
+        self.failed.extend(other.failed);
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "{} added, {} updated, {} unchanged, {} duplicate, {} empty, {} removed, {} failed",
+            self.added,
+            self.updated,
+            self.unchanged,
+            self.duplicates,
+            self.empty,
+            self.removed,
+            self.failed.len()
+        )
+    }
+}
+
+pub fn http_client() -> Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .user_agent(concat!(
+            "SPECTRE/",
+            env!("CARGO_PKG_VERSION"),
+            " (local knowledge base indexer)"
+        ))
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(60))
+        .build()?)
+}
+
+fn validate(options: &AddOptions, profile: &GameProfile) -> Result<()> {
+    if let Some(authority) = &options.authority {
+        if !AUTHORITIES.contains(&authority.as_str()) {
+            bail!("authority must be one of {}", AUTHORITIES.join(", "));
+        }
+    }
+    if let Some(category) = &options.category {
+        if profile.category_name(category).is_none() {
+            let known: Vec<&str> = profile.categories.iter().map(|c| c.id.as_str()).collect();
+            bail!(
+                "unknown category '{category}'. Known categories: {}",
+                known.join(", ")
+            );
+        }
+    }
+    Ok(())
+}
+
+fn file_uri(path: &Path) -> String {
+    url::Url::from_file_path(path)
+        .map(|url| url.to_string())
+        .unwrap_or_else(|_| format!("file:{}", path.display()))
+}
+
+fn path_from_uri(uri: &str) -> Option<PathBuf> {
+    url::Url::parse(uri)
+        .ok()
+        .filter(|url| url.scheme() == "file")?
+        .to_file_path()
+        .ok()
+}
+
+/// Fills in a document from extracted content plus the caller's options.
+fn document(
+    profile: &GameProfile,
+    options: &AddOptions,
+    uri: String,
+    kind: &str,
+    found_title: Option<String>,
+    default_authority: &str,
+    found_published: Option<String>,
+    sections: Vec<Section>,
+) -> Document {
+    let title = options
+        .title
+        .clone()
+        .or(found_title)
+        .unwrap_or_else(|| uri.clone());
+    Document {
+        category: options
+            .category
+            .clone()
+            .or_else(|| profile.categorize(&title, &[])),
+        uri,
+        kind: kind.to_string(),
+        title,
+        authority: options
+            .authority
+            .clone()
+            .unwrap_or_else(|| default_authority.to_string()),
+        game_version: options.game_version.clone(),
+        published_at: options.published_at.clone().or(found_published),
+        origin: None,
+        revision: None,
+        sections,
+        facts: Vec::new(),
+    }
+}
+
+async fn extract_url(
+    profile: &GameProfile,
+    http: &reqwest::Client,
+    address: &str,
+    options: &AddOptions,
+) -> Result<Document> {
+    if youtube::video_id(address).is_some() {
+        let transcript = youtube::fetch(http, address).await?;
+        let title = match &transcript.channel {
+            Some(channel) => format!("{} ({channel})", transcript.title),
+            None => transcript.title,
+        };
+        return Ok(document(
+            profile,
+            options,
+            youtube::canonical_url(&transcript.video_id),
+            "youtube",
+            Some(title),
+            "community",
+            transcript.published_at,
+            transcript.sections,
+        ));
+    }
+    let response = http
+        .get(address)
+        .send()
+        .await
+        .with_context(|| format!("fetching {address}"))?
+        .error_for_status()
+        .with_context(|| format!("fetching {address}"))?;
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if content_type.contains("application/pdf") {
+        let bytes = response.bytes().await?;
+        let sections = files::pdf(&bytes, address)?;
+        return Ok(document(
+            profile,
+            options,
+            address.to_string(),
+            "pdf",
+            None,
+            "community",
+            None,
+            sections,
+        ));
+    }
+    if !content_type.is_empty() && !content_type.contains("html") && !content_type.contains("text/")
+    {
+        bail!("{address} is '{content_type}', which is not a page or document SPECTRE can read");
+    }
+    let body = response.text().await?;
+    let page = html::extract_page(&body);
+    if page.sections.is_empty() {
+        bail!(
+            "{address} has no readable text. Pages that build their content with scripts cannot \
+             be read this way; save the page as a file and add that instead."
+        );
+    }
+    Ok(document(
+        profile,
+        options,
+        address.to_string(),
+        "web",
+        page.title,
+        "community",
+        page.published_at,
+        page.sections,
+    ))
+}
+
+fn extract_file(profile: &GameProfile, path: &Path, options: &AddOptions) -> Result<Document> {
+    let path =
+        std::fs::canonicalize(path).with_context(|| format!("{} not found", path.display()))?;
+    let extracted = files::extract(&path)?;
+    let stem = path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned());
+    // A transcript saved from a video is still a video source.
+    let is_video = options
+        .url
+        .as_deref()
+        .is_some_and(|url| youtube::video_id(url).is_some());
+    let (kind, default_authority) = if is_video {
+        ("youtube", "community")
+    } else {
+        (extracted.kind, "user")
+    };
+    Ok(document(
+        profile,
+        options,
+        options.url.clone().unwrap_or_else(|| file_uri(&path)),
+        kind,
+        extracted.title.or(stem),
+        default_authority,
+        None,
+        extracted.sections,
+    ))
+}
+
+/// Adds one source: a web address, a YouTube video, or a local file.
+pub async fn add(
+    kb: &KnowledgeBase,
+    profile: &GameProfile,
+    target: &str,
+    options: &AddOptions,
+) -> Result<(Document, Ingested)> {
+    validate(options, profile)?;
+    let document = if target.starts_with("http://") || target.starts_with("https://") {
+        extract_url(profile, &http_client()?, target, options).await?
+    } else {
+        extract_file(profile, Path::new(target), options)?
+    };
+    let outcome = kb.ingest(&document).await?;
+    Ok((document, outcome))
+}
+
+/// Adds a note typed by the user.
+pub async fn add_note(
+    kb: &KnowledgeBase,
+    profile: &GameProfile,
+    text: &str,
+    options: &AddOptions,
+) -> Result<(Document, Ingested)> {
+    validate(options, profile)?;
+    let text = text.trim();
+    if text.is_empty() {
+        bail!("the note is empty");
+    }
+    let digest: String = Sha256::digest(text.as_bytes())
+        .iter()
+        .take(8)
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let first_line = text.lines().next().unwrap_or_default();
+    let title: String = first_line.chars().take(60).collect();
+    let document = document(
+        profile,
+        options,
+        format!("note:{digest}"),
+        "note",
+        Some(title.clone()),
+        "user",
+        Some(crate::kb::now()),
+        vec![Section {
+            heading: title,
+            text: text.to_string(),
+        }],
+    );
+    let outcome = kb.ingest(&document).await?;
+    Ok((document, outcome))
+}
+
+/// Re-reads one stored source from where it came from, keeping the metadata
+/// it was given when it was added.
+pub async fn update(
+    kb: &KnowledgeBase,
+    profile: &GameProfile,
+    source: &SourceRow,
+) -> Result<Ingested> {
+    let http = http_client()?;
+    let keep = AddOptions {
+        title: None,
+        authority: Some(source.authority.clone()),
+        category: source.category.clone(),
+        game_version: source.game_version.clone(),
+        published_at: source.published_at.clone(),
+        url: None,
+    };
+    match (source.kind.as_str(), source.origin.as_deref()) {
+        ("wiki", Some(api)) => {
+            let report = mediawiki::sync(
+                kb,
+                profile,
+                &http,
+                api,
+                &source.authority,
+                &[],
+                Some(&source.title),
+                |_| {},
+            )
+            .await?;
+            if let Some((_, reason)) = report.failed.first() {
+                bail!("{reason}");
+            }
+            Ok(if report.updated > 0 {
+                Ingested::Updated { chunks: 0 }
+            } else {
+                Ingested::Unchanged
+            })
+        }
+        ("steam_news", Some(_)) => {
+            bail!("Steam announcements are updated together: run a sync of the default sources")
+        }
+        ("note", _) => Ok(Ingested::Unchanged),
+        _ if source.uri.starts_with("http") => {
+            let document = extract_url(profile, &http, &source.uri, &keep).await?;
+            kb.ingest(&document).await
+        }
+        _ => {
+            let path =
+                path_from_uri(&source.uri).context("this source has no file path to re-read")?;
+            let document = extract_file(profile, &path, &keep)?;
+            kb.ingest(&document).await
+        }
+    }
+}
+
+/// Imports or refreshes every source the game profile lists by default.
+pub async fn sync_defaults(
+    kb: &KnowledgeBase,
+    profile: &GameProfile,
+    mut progress: impl FnMut(&str) + Send,
+) -> Result<SyncReport> {
+    let http = http_client()?;
+    let mut total = SyncReport::default();
+    for source in &profile.sources {
+        let report = match source {
+            DefaultSource::Mediawiki {
+                url,
+                authority,
+                exclude_titles,
+            } => {
+                mediawiki::sync(
+                    kb,
+                    profile,
+                    &http,
+                    url,
+                    authority,
+                    exclude_titles,
+                    None,
+                    &mut progress,
+                )
+                .await
+            }
+            DefaultSource::SteamNews {
+                appid,
+                authority,
+                category,
+            } => {
+                steam::sync(
+                    kb,
+                    profile,
+                    &http,
+                    *appid,
+                    authority,
+                    category.as_deref(),
+                    &mut progress,
+                )
+                .await
+            }
+        };
+        match report {
+            Ok(report) => total.merge(report),
+            // An unreachable site should not stop the other sources syncing.
+            Err(err) => total
+                .failed
+                .push((format!("{source:?}"), format!("{err:#}"))),
+        }
+    }
+    Ok(total)
+}

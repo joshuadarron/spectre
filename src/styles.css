@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --color-void: #070b10;
+  --color-panel: #0c1219;
+  --color-raised: #121a23;
+  --color-line: #1f2b36;
+  --color-ink: #e6f1ee;
+  --color-dim: #8fa5a0;
+  --color-faint: #5d716d;
+  --color-spectral: #7cffd6;
+  --color-danger: #ff6b78;
+  --color-warn: #ffc46b;
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+
+  /* Spec: 200-300ms, ease-out, from -12px and transparent. */
+  --animate-bubble-in: bubble-in 260ms ease-out both;
+  --animate-row-open: row-open 260ms ease-out both;
+  --animate-row-leave: row-leave 900ms ease-in both;
+  --animate-pulse-dot: pulse-dot 1.2s ease-in-out infinite;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* The new bubble's row grows from nothing, which is what slides the older
+   bubbles down smoothly instead of jumping. */
+@keyframes row-open {
+  from {
+    grid-template-rows: 0fr;
+  }
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+/* An exchange leaving the model's memory: it dims first, then closes up. */
+@keyframes row-leave {
+  0% {
+    grid-template-rows: 1fr;
+    opacity: var(--row-opacity, 1);
+  }
+  60% {
+    grid-template-rows: 1fr;
+    opacity: 0;
+  }
+  100% {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The overlay window is see-through everywhere except its bubbles. */
+html[data-window="overlay"],
+html[data-window="overlay"] body {
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+html[data-window="settings"] body {
+  background: var(--color-void);
+}

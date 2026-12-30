@@ -1,0 +1,11 @@
+[package]
+name = "spectre-watcher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Tiny background process that starts SPECTRE with the game and stops it afterwards."
+
+[dependencies]
+anyhow.workspace = true
+spectre-core.workspace = true
+single-instance = "0.3"

@@ -1,0 +1,220 @@
+# SPECTRE
+
+A voice-activated gaming assistant that runs entirely on your computer. Hold a
+key, ask a question out loud, and the answer appears in a small overlay in the
+top-right corner of the screen, written from a local knowledge base and citing
+its sources. The first supported game is Phasmophobia.
+
+The full specification is in [SPECTRE_SPEC.md](SPECTRE_SPEC.md).
+
+## How it works
+
+```
+spectre-watcher ──starts/stops──▶ spectre (overlay app) ◀── spectre-kb (CLI)
+   tiny, always on                  only while the game runs    manage sources any time
+                                          │
+        hotkey ▶ microphone ▶ whisper.cpp ▶ retrieve ▶ Ollama ▶ overlay bubble
+```
+
+- **`spectre-watcher`** is the only part that runs when no game is open. It
+  polls the process list every two seconds, starts the assistant when
+  `Phasmophobia.exe` appears, and makes sure it is gone once the game is. It
+  has no window, loads no models and never touches the microphone.
+- **`spectre`** is the assistant: a transparent, always-on-top, click-through
+  overlay plus a tray icon. It also watches the game and exits by itself when
+  the game closes or crashes, unloading its models from Ollama on the way out.
+- **`spectre-kb`** manages a game's knowledge base from the command line, so
+  sources can be added and tested without launching the game.
+
+Everything they share lives in `crates/spectre-core`.
+
+| Spec module | Where |
+| --- | --- |
+| Lifecycle Manager | `crates/spectre-watcher`, `src-tauri/src/lifecycle.rs`, `spectre-core::process` |
+| Overlay Manager | `src-tauri/src/overlay.rs`, `src/overlay/` |
+| Hotkey Manager | `src-tauri/src/hotkey.rs` |
+| Audio Manager | `src-tauri/src/audio.rs` |
+| Transcription Manager | `src-tauri/src/transcribe.rs` |
+| AI Manager | `spectre-core::ollama`, `spectre-core::answer` |
+| Knowledge Manager | `spectre-core::kb`, `spectre-core::identify` |
+| Source Manager | `spectre-core::ingest` |
+| Settings Manager | `spectre-core::settings`, `src/settings/` |
+
+## Requirements
+
+- Windows 10 or 11
+- [Ollama](https://ollama.com)
+- To build: Rust, Node.js with pnpm, the Visual Studio C++ build tools, CMake,
+  and libclang (see below)
+
+## Building
+
+```powershell
+pnpm install
+./scripts/fetch-libclang.ps1   # once; skip if LLVM is installed and LIBCLANG_PATH is set
+cargo build --release -p spectre-cli -p spectre-watcher
+pnpm tauri build --no-bundle   # builds target/release/spectre.exe
+```
+
+`pnpm bundle` builds an installer that includes all three programs.
+
+The whisper.cpp binding generates its bindings at build time, which needs
+libclang. `fetch-libclang.ps1` downloads that one library into `.tools/`
+(it needs Python and no administrator rights).
+
+## First run
+
+```powershell
+./target/release/spectre-kb setup
+```
+
+This downloads the language model (`gemma3:4b`) and embedding model
+(`nomic-embed-text`) through Ollama, downloads the whisper speech model, and
+imports the Phasmophobia wiki and the developer's Steam announcements. It is a
+few gigabytes the first time. `spectre-kb status` shows what is in place.
+
+Then open settings and tick **Start the watcher when I sign in**:
+
+```powershell
+./target/release/spectre --settings
+```
+
+From then on SPECTRE appears when Phasmophobia starts and leaves when it exits.
+
+## Using it
+
+- **Hold F9** and ask a question; release to send. (Toggle mode, where you
+  press once and it stops when you stop talking, is in settings.)
+- **F10** hides or shows the overlay.
+- The tray icon opens settings or quits SPECTRE for the rest of the game
+  session.
+
+The newest answer is at the top and earlier ones move down. Each answer lists
+the sources it cited, marked official, wiki, community or your own note.
+
+The game must run in **borderless or windowed** mode. Windows does not let any
+window draw over an exclusive-fullscreen game.
+
+## The knowledge base
+
+```powershell
+spectre-kb sync                                  # refresh the wiki and patch notes
+spectre-kb add https://example.com/guide --authority community
+spectre-kb add https://www.youtube.com/watch?v=... --category community
+spectre-kb add notes.pdf --game-version 0.13.0
+spectre-kb add transcript.txt --url https://www.youtube.com/watch?v=...
+spectre-kb note "Our group never enters before the setup timer ends."
+spectre-kb list deogen
+spectre-kb update 12
+spectre-kb remove 12
+spectre-kb ask "what does the deogen do"         # the same pipeline as the overlay
+spectre-kb search "revenant speed"               # retrieval only, no model
+spectre-kb table                                 # the ghost/evidence table
+```
+
+Supported sources: MediaWiki and Fandom wikis (whole site, through the API),
+web pages, YouTube captions, PDF, Word (`.docx`), Markdown, text, CSV/TSV,
+spreadsheets (`.xlsx`, `.xls`, `.ods`), and typed notes. The same operations
+are in the settings window under **Knowledge**.
+
+Each source keeps its original address, title, authority, category, game
+version, publication date (for wikis, the last edit) and retrieval date. The
+same content is never stored twice, and syncing a wiki only re-reads pages
+whose revision changed and removes pages that were deleted.
+
+### How answers stay grounded
+
+- Retrieval is hybrid: embedding similarity and keyword search (SQLite FTS5),
+  fused, with at most three passages per source.
+- The model is told to answer only from the numbered passages, cite them, and
+  say that it has no source for it otherwise.
+- Every passage is labelled with its authority and game version. The model is
+  told to prefer official over wiki over community and newer over older, and
+  to say so when sources disagree.
+- Old patch notes are pushed down for ordinary questions (they describe the
+  game as it was) and pulled up, newest first, for questions about changes.
+  "What changed in the latest update" looks up the newest official notes by
+  date directly.
+- **Ghost identification is a table lookup, not generated text.** "EMF 5 and
+  freezing but no orbs, what could it be?" is answered from an evidence table
+  read out of each ghost's wiki infobox during import, so the shortlist is
+  complete and follows the wiki when it is updated.
+
+### Vector store
+
+The spec recommends Qdrant or ChromaDB. SPECTRE stores vectors in the same
+SQLite file as the text and scans them directly. Both recommended options are
+separate server processes, which conflicts with running nothing when the game
+is closed, and a game's knowledge base is a few thousand passages: a full scan
+takes milliseconds. All vector access is behind `Store::vector_ranking`, so a
+server-backed index can be swapped in if a knowledge base ever outgrows this.
+
+## Adding a game
+
+Add a profile next to `games/phasmophobia.toml` (or in
+`%APPDATA%\spectre\games\` to add one without rebuilding). A profile names the
+game's process, its knowledge categories, its default sources and, optionally,
+how to read an identification table from its wiki. Each game gets its own
+knowledge base file.
+
+## Chat log and memory
+
+- **Chat log.** The overlay shows itself while you talk and while an answer arrives, then fades
+  after a few seconds. The hide-overlay hotkey (F10) brings the log back and keeps it up until
+  pressed again.
+- **Memory.** Evidence you report ("we got freezing temps", "no orbs") is kept for the
+  investigation, along with other things you say you got done. "What do we have so far?" gives a
+  checklist, and "what should I test next?" the next evidence to check. It is saved in
+  `%APPDATA%\spectre\progress`, so it survives a restart; after a break SPECTRE asks whether it
+  still stands. "New contract" clears it, and it is forgotten after six hours.
+
+## Trace
+
+Every question leaves a record of how it was handled: what was heard and how
+long transcribing took, which path answered (the model, or a computed reply
+such as the evidence table), the notes before and after, the search the
+model wrote and each passage it found, the full prompt, the model's raw
+reply with why it stopped and its token counts and timings, anything tidied
+afterwards, and any error. Recordings that never
+became a question are recorded too, with the reason.
+
+```
+spectre-kb trace            # the last three questions, stage by stage
+spectre-kb trace -n 10 --prompt
+```
+
+The files are one JSON object per line, one file per day:
+
+| System  | Folder                                            |
+|---------|---------------------------------------------------|
+| Windows | `%APPDATA%\spectre\traces`                        |
+| macOS   | `~/Library/Application Support/spectre/traces`    |
+| Linux   | `~/.local/share/spectre/traces`                   |
+
+They hold what you said as text, never audio, and nothing sends them
+anywhere. Settings, AI tab, switches tracing off and sets how many days are
+kept (seven by default).
+
+## Privacy
+
+- The microphone is opened when you press the talk key and closed when the
+  recording ends. No other code path opens an input device.
+- Audio is transcribed in-process by whisper.cpp and never written to disk.
+- Questions go to Ollama on `127.0.0.1`. Nothing is sent to a cloud service.
+- The network is used only to download models and to fetch the sources you
+  choose to import.
+
+Data lives in `%APPDATA%\spectre`: `settings.json`, `kb\<game>.sqlite` and
+`models\`.
+
+## Development
+
+```powershell
+cargo test                      # Rust unit tests
+pnpm test                       # frontend unit tests
+pnpm typecheck
+$env:SPECTRE_NO_GAME_CHECK = "1"; pnpm tauri dev   # run the overlay without the game
+```
+
+`SPECTRE_DATA_DIR` points SPECTRE at a different data folder, which keeps
+experiments away from your real knowledge base.

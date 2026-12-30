@@ -1,0 +1,6 @@
+# whisper-rs generates its whisper.cpp bindings with bindgen, which needs
+# libclang at build time. `scripts/fetch-libclang.ps1` puts a copy in
+# `.tools/`; if LLVM is installed system-wide, set LIBCLANG_PATH yourself and
+# it takes precedence.
+[env]
+LIBCLANG_PATH = { value = ".tools/libclang/clang/native", relative = true, force = false }

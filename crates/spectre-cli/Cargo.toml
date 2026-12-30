@@ -1,0 +1,17 @@
+[package]
+name = "spectre-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Command-line management of SPECTRE knowledge bases."
+
+[[bin]]
+name = "spectre-kb"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+spectre-core.workspace = true
+clap = { version = "4", features = ["derive"] }

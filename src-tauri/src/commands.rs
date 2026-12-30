@@ -1,0 +1,295 @@
+//! Commands the windows can call. Errors cross to the frontend as strings.
+
+use serde::Serialize;
+use spectre_core::answer::Answer;
+use spectre_core::game::Category;
+use spectre_core::ingest::{self, AddOptions, SyncReport};
+use spectre_core::kb::store::{SourceRow, Stats};
+use spectre_core::kb::Ingested;
+use spectre_core::process::ProcessWatcher;
+use spectre_core::settings::Settings;
+use spectre_core::{autostart, setup};
+use tauri::{AppHandle, Emitter, State};
+
+use crate::overlay::{self, OverlayEvent, SETTINGS};
+use crate::state::{AppState, Mode};
+use crate::{audio, hotkey, voice};
+
+type CommandResult<T> = Result<T, String>;
+
+fn text(err: anyhow::Error) -> String {
+    format!("{err:#}")
+}
+
+/// Progress lines for long-running work, shown in the settings window.
+fn progress(app: &AppHandle) -> impl FnMut(&str) + Send + 'static {
+    let app = app.clone();
+    move |line: &str| {
+        let _ = app.emit_to(SETTINGS, "spectre://progress", line.to_string());
+    }
+}
+
+#[derive(Serialize)]
+pub struct OverlayConfig {
+    hotkey: String,
+    toggle_overlay_hotkey: String,
+    recording_mode: spectre_core::settings::RecordingMode,
+    max_messages: usize,
+    /// Seconds the overlay stays up after an answer before fading.
+    linger_secs: u32,
+    game: String,
+}
+
+#[tauri::command]
+pub fn overlay_config(state: State<'_, AppState>) -> OverlayConfig {
+    let settings = state.settings();
+    OverlayConfig {
+        hotkey: settings.hotkey,
+        toggle_overlay_hotkey: settings.toggle_overlay_hotkey,
+        recording_mode: settings.recording_mode,
+        max_messages: settings.max_messages.max(1),
+        linger_secs: settings.overlay_linger_secs.max(1),
+        game: state.profile.name.clone(),
+    }
+}
+
+/// The overlay calls this once it is listening for events.
+#[tauri::command]
+pub fn overlay_ready(app: AppHandle) {
+    overlay::listening(&app);
+}
+
+#[derive(Serialize)]
+pub struct AppInfo {
+    game: String,
+    categories: Vec<Category>,
+    /// False when only the settings window is running.
+    assistant_running: bool,
+    version: &'static str,
+    /// Where SPECTRE keeps its files, and the traces among them.
+    data_dir: String,
+    trace_dir: String,
+}
+
+fn shown(path: anyhow::Result<std::path::PathBuf>) -> String {
+    path.map(|path| path.display().to_string())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn app_info(state: State<'_, AppState>) -> AppInfo {
+    AppInfo {
+        game: state.profile.name.clone(),
+        categories: state.profile.categories.clone(),
+        assistant_running: state.mode() == Mode::Assistant,
+        version: env!("CARGO_PKG_VERSION"),
+        data_dir: shown(spectre_core::paths::data_dir()),
+        trace_dir: shown(spectre_core::trace::dir()),
+    }
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, AppState>) -> Settings {
+    state.settings()
+}
+
+/// Saves settings. In assistant mode the hotkeys are re-registered first, so
+/// an unusable shortcut is rejected instead of being saved.
+#[tauri::command]
+pub fn save_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> CommandResult<()> {
+    if settings.hotkey.trim().is_empty() {
+        return Err("the talk hotkey cannot be empty".into());
+    }
+    let assistant = state.mode() == Mode::Assistant;
+    if assistant {
+        if let Err(err) = hotkey::register(&app, &settings) {
+            // Put the working shortcuts back before reporting the problem.
+            let _ = hotkey::register(&app, &state.settings());
+            hotkey::release_unless_game_focused(&app);
+            return Err(text(err));
+        }
+    }
+    let scale = settings.overlay_scale;
+    state.replace_settings(settings).map_err(text)?;
+    if assistant {
+        hotkey::release_unless_game_focused(&app);
+        overlay::layout(&app, scale).map_err(text)?;
+    }
+    overlay::send(&app, OverlayEvent::Reconfigure);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn setup_status(state: State<'_, AppState>) -> CommandResult<setup::Status> {
+    setup::status(&state.settings()).await.map_err(text)
+}
+
+/// Downloads any missing model and imports the game's default sources.
+#[tauri::command]
+pub async fn run_setup(app: AppHandle, state: State<'_, AppState>) -> CommandResult<SyncReport> {
+    let settings = state.settings();
+    let answerer = state.answerer();
+    let started = setup::ensure_ollama_running(answerer.ollama())
+        .await
+        .map_err(text)?;
+    if let Some(child) = started {
+        *state.ollama_child.lock().unwrap_or_else(|p| p.into_inner()) = Some(child);
+    }
+    setup::ensure_ollama_models(&settings, progress(&app))
+        .await
+        .map_err(text)?;
+    setup::ensure_whisper_model(&settings, progress(&app))
+        .await
+        .map_err(text)?;
+    ingest::sync_defaults(&answerer.kb, &answerer.profile, progress(&app))
+        .await
+        .map_err(text)
+}
+
+#[tauri::command]
+pub async fn sync_sources(app: AppHandle, state: State<'_, AppState>) -> CommandResult<SyncReport> {
+    let answerer = state.answerer();
+    ingest::sync_defaults(&answerer.kb, &answerer.profile, progress(&app))
+        .await
+        .map_err(text)
+}
+
+#[tauri::command]
+pub fn list_sources(state: State<'_, AppState>) -> CommandResult<Vec<SourceRow>> {
+    state.answerer().kb.store.list_sources().map_err(text)
+}
+
+#[tauri::command]
+pub fn kb_stats(state: State<'_, AppState>) -> CommandResult<Stats> {
+    state.answerer().kb.store.stats().map_err(text)
+}
+
+#[derive(Serialize)]
+pub struct Added {
+    title: String,
+    kind: String,
+    #[serde(flatten)]
+    outcome: Ingested,
+}
+
+/// Adds a web page, YouTube video or local file.
+#[tauri::command]
+pub async fn add_source(
+    state: State<'_, AppState>,
+    target: String,
+    options: AddOptions,
+) -> CommandResult<Added> {
+    let answerer = state.answerer();
+    let (document, outcome) = ingest::add(&answerer.kb, &answerer.profile, target.trim(), &options)
+        .await
+        .map_err(text)?;
+    Ok(Added {
+        title: document.title,
+        kind: document.kind,
+        outcome,
+    })
+}
+
+#[tauri::command]
+pub async fn add_note(
+    state: State<'_, AppState>,
+    note: String,
+    options: AddOptions,
+) -> CommandResult<Added> {
+    let answerer = state.answerer();
+    let (document, outcome) = ingest::add_note(&answerer.kb, &answerer.profile, &note, &options)
+        .await
+        .map_err(text)?;
+    Ok(Added {
+        title: document.title,
+        kind: document.kind,
+        outcome,
+    })
+}
+
+#[tauri::command]
+pub async fn update_source(state: State<'_, AppState>, id: i64) -> CommandResult<Ingested> {
+    let answerer = state.answerer();
+    let source = answerer
+        .kb
+        .store
+        .source_by_id(id)
+        .map_err(text)?
+        .ok_or_else(|| format!("source {id} no longer exists"))?;
+    ingest::update(&answerer.kb, &answerer.profile, &source)
+        .await
+        .map_err(text)
+}
+
+#[tauri::command]
+pub fn remove_source(state: State<'_, AppState>, id: i64) -> CommandResult<()> {
+    state
+        .answerer()
+        .kb
+        .store
+        .remove_source(id)
+        .map(|_| ())
+        .map_err(text)
+}
+
+#[tauri::command]
+pub fn input_devices() -> CommandResult<Vec<String>> {
+    audio::input_devices().map_err(text)
+}
+
+/// Answers a typed question. With the overlay running it appears there too.
+#[tauri::command]
+pub async fn ask(app: AppHandle, question: String) -> CommandResult<Answer> {
+    voice::ask_text(&app, &question)
+        .await
+        .and_then(|answer| answer)
+        .map_err(text)
+}
+
+fn watcher_exe() -> CommandResult<std::path::PathBuf> {
+    let name = if cfg!(windows) {
+        "spectre-watcher.exe"
+    } else {
+        "spectre-watcher"
+    };
+    let exe = std::env::current_exe()
+        .map_err(|err| err.to_string())?
+        .with_file_name(name);
+    if exe.is_file() {
+        Ok(exe)
+    } else {
+        Err(format!(
+            "{} is missing; reinstall SPECTRE or build the watcher",
+            exe.display()
+        ))
+    }
+}
+
+#[tauri::command]
+pub fn autostart_enabled() -> CommandResult<bool> {
+    autostart::registered()
+        .map(|value| value.is_some())
+        .map_err(text)
+}
+
+/// Turns "start with the game" on or off. Turning it on also starts the
+/// watcher now; turning it off stops it.
+#[tauri::command]
+pub fn set_autostart(enabled: bool) -> CommandResult<()> {
+    if enabled {
+        let exe = watcher_exe()?;
+        autostart::enable(&exe).map_err(text)?;
+        // The watcher refuses to run twice, so this is safe if it is running.
+        std::process::Command::new(&exe)
+            .spawn()
+            .map_err(|err| err.to_string())?;
+    } else {
+        autostart::disable().map_err(text)?;
+        ProcessWatcher::new().kill_by_name("spectre-watcher.exe");
+    }
+    Ok(())
+}
