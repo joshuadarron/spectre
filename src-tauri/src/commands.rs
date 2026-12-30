@@ -128,11 +128,16 @@ pub async fn setup_status(state: State<'_, AppState>) -> CommandResult<setup::St
     setup::status(&state.settings()).await.map_err(text)
 }
 
-/// Downloads any missing model and imports the game's default sources.
+/// Gets everything SPECTRE needs onto this computer: Ollama itself, the
+/// models, and the game's default sources. The first time it succeeds,
+/// SPECTRE is also set to start with the game.
 #[tauri::command]
 pub async fn run_setup(app: AppHandle, state: State<'_, AppState>) -> CommandResult<SyncReport> {
     let settings = state.settings();
     let answerer = state.answerer();
+    setup::ensure_ollama_installed(progress(&app))
+        .await
+        .map_err(text)?;
     let started = setup::ensure_ollama_running(answerer.ollama())
         .await
         .map_err(text)?;
@@ -145,9 +150,29 @@ pub async fn run_setup(app: AppHandle, state: State<'_, AppState>) -> CommandRes
     setup::ensure_whisper_model(&settings, progress(&app))
         .await
         .map_err(text)?;
-    ingest::sync_defaults(&answerer.kb, &answerer.profile, progress(&app))
+    let report = ingest::sync_defaults(&answerer.kb, &answerer.profile, progress(&app))
         .await
-        .map_err(text)
+        .map_err(text)?;
+    finish_first_setup(&settings).await;
+    Ok(report)
+}
+
+/// Once, when setup first leaves everything ready: start with the game from
+/// now on, so a new install needs nothing more from the player. Later runs
+/// leave that choice as the player set it. Nothing here can fail setup.
+async fn finish_first_setup(settings: &Settings) {
+    let Ok(marker) = spectre_core::paths::first_setup_marker() else {
+        return;
+    };
+    if marker.exists() {
+        return;
+    }
+    if !matches!(setup::status(settings).await, Ok(status) if status.ready()) {
+        return;
+    }
+    if set_autostart(true).is_ok() {
+        let _ = std::fs::write(&marker, "");
+    }
 }
 
 #[tauri::command]

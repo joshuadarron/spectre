@@ -4,3 +4,8 @@
 # it takes precedence.
 [env]
 LIBCLANG_PATH = { value = ".tools/libclang/clang/native", relative = true, force = false }
+
+# The C and C++ runtimes are built into the programs, so a computer that
+# has never had the Visual C++ redistributable installed can still run them.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

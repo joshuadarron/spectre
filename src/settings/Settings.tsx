@@ -98,8 +98,12 @@ function SetupPanel({ settings, info }: { settings: SettingsData; info: AppInfo 
   useEffect(() => void refresh(), [refresh]);
 
   const runSetup = async () => {
+    if (running) return;
     setRunning(true);
-    setFeedback({ kind: "busy", text: "Setting up. The first run downloads several gigabytes." });
+    setFeedback({
+      kind: "busy",
+      text: "Setting up. The first run downloads several gigabytes, so it can take a while. You can leave this window open and do something else.",
+    });
     try {
       const report = await api.runSetup();
       const failed = report.failed.map(([title, reason]) => `${title}: ${reason}`).join(" ");
@@ -116,6 +120,23 @@ function SetupPanel({ settings, info }: { settings: SettingsData; info: AppInfo 
     }
   };
 
+  // Anything missing is fetched without being asked for, once per time
+  // the window is opened: a new install sets itself up, and a later visit
+  // with Ollama stopped just starts it again.
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    if (status === null || offered) return;
+    setOffered(true);
+    const ready =
+      status.ollama_reachable &&
+      status.chat_model_ready &&
+      status.embedding_model_ready &&
+      status.whisper_model_ready &&
+      status.kb_chunks > 0;
+    if (!ready) void runSetup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, offered]);
+
   const toggleAutostart = async (enabled: boolean) => {
     try {
       await api.setAutostart(enabled);
@@ -129,7 +150,7 @@ function SetupPanel({ settings, info }: { settings: SettingsData; info: AppInfo 
     <div className="space-y-4">
       <Section
         title="What SPECTRE needs"
-        hint="Everything runs on this computer. Setup downloads the models once and imports the game's wiki and official patch notes."
+        hint="Everything runs on this computer. Setup starts by itself when something is missing: it downloads Ollama and the models once and imports the game's wiki and official patch notes."
       >
         {status === null ? (
           <p className="text-[12.5px] text-dim">Checking…</p>

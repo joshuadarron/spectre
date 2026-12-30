@@ -339,7 +339,7 @@ Changes take effect when saved, without a restart.
 - **AI:** Ollama address, chat model, embedding model, passages per answer, game version.
 - **Trace:** on/off, days kept, folder location.
 - **Knowledge:** add, sync and remove sources.
-- **Setup:** checks and downloads for Ollama models, and the speech model.
+- **Setup:** starts by itself when anything is missing. Downloads SPECTRE's own copy of Ollama when the computer has none, the Ollama models and the speech model, imports the default sources, and after the first successful run sets SPECTRE to start with the game. The installer needs nothing installed beforehand.
 
 ## 12. Acceptance Criteria
 

@@ -37,6 +37,19 @@ pub fn progress_file(game_id: &str) -> Result<PathBuf> {
     Ok(subdir("progress")?.join(format!("{game_id}.json")))
 }
 
+/// SPECTRE's own copy of Ollama, downloaded by setup when the computer has
+/// none. Not created here: the folder appears only once a download is
+/// complete.
+pub fn ollama_dir() -> Result<PathBuf> {
+    Ok(data_dir()?.join("ollama"))
+}
+
+/// Present once the first setup has finished, so that what is done for a
+/// new install (starting with the game) is done only once.
+pub fn first_setup_marker() -> Result<PathBuf> {
+    Ok(data_dir()?.join("first-setup-done"))
+}
+
 /// A record of how each question was handled (see `trace`).
 pub fn traces_dir() -> Result<PathBuf> {
     subdir("traces")

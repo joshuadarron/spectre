@@ -10,9 +10,11 @@ The full specification is in [SPECTRE_SPEC.md](SPECTRE_SPEC.md).
 ## Download
 
 The installer for Windows is on the [landing page](https://joshuadarron.github.io/spectre/)
-and under [Releases](https://github.com/joshuadarron/spectre/releases/latest). Install
-[Ollama](https://ollama.com/download) first, run `SPECTRE-setup.exe`, open SPECTRE from the
-Start menu and press **Run setup** on the Setup tab.
+and under [Releases](https://github.com/joshuadarron/spectre/releases/latest). Nothing else
+needs installing: run `SPECTRE-setup.exe` and SPECTRE opens and sets itself up. If the
+computer has no [Ollama](https://ollama.com), setup downloads its own copy into
+`%APPDATA%\spectre\ollama` and runs it only while SPECTRE is running. The first setup
+downloads about 6 GB. When it finishes, SPECTRE is set to start with the game.
 
 ## How it works
 
@@ -50,7 +52,6 @@ Everything they share lives in `crates/spectre-core`.
 ## Requirements
 
 - Windows 10 or 11
-- [Ollama](https://ollama.com)
 - To build: Rust, Node.js with pnpm, the Visual Studio C++ build tools, CMake,
   and libclang (see below)
 

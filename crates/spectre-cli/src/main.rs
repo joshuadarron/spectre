@@ -257,6 +257,7 @@ async fn main() -> Result<()> {
         Command::Setup => {
             let ollama = Ollama::new(&settings.ollama_url)?;
             // Left running on purpose: the sync below needs it, and so will the app.
+            setup::ensure_ollama_installed(|line| println!("{line}")).await?;
             let _started = setup::ensure_ollama_running(&ollama).await?;
             setup::ensure_ollama_models(&settings, |line| println!("{line}")).await?;
             setup::ensure_whisper_model(&settings, |line| println!("{line}")).await?;
