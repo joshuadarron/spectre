@@ -7,6 +7,13 @@ its sources. The first supported game is Phasmophobia.
 
 The full specification is in [SPECTRE_SPEC.md](SPECTRE_SPEC.md).
 
+## Download
+
+The installer for Windows is on the [landing page](https://joshuadarron.github.io/spectre/)
+and under [Releases](https://github.com/joshuadarron/spectre/releases/latest). Install
+[Ollama](https://ollama.com/download) first, run `SPECTRE-setup.exe`, open SPECTRE from the
+Start menu and press **Run setup** on the Setup tab.
+
 ## How it works
 
 ```
@@ -61,6 +68,17 @@ pnpm tauri build --no-bundle   # builds target/release/spectre.exe
 The whisper.cpp binding generates its bindings at build time, which needs
 libclang. `fetch-libclang.ps1` downloads that one library into `.tools/`
 (it needs Python and no administrator rights).
+
+## Releasing
+
+1. Set the new version in `Cargo.toml` (`[workspace.package]`), `src-tauri/tauri.conf.json`
+   and `package.json`, and commit.
+2. Tag it and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+
+The `Release` workflow builds the installer on a Windows runner and publishes it as a GitHub
+release with a checksum. The landing page (`site/`, published to GitHub Pages by the
+`Landing page` workflow) links to the latest release, so it needs no change. Running the
+`Release` workflow by hand builds an installer without publishing it.
 
 ## First run
 

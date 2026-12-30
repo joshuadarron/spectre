@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPECTRE: a voice coach for your game that runs on your PC</title>
+<meta name="description" content="Hold a key, ask out loud, and get a sourced answer in a small overlay. SPECTRE runs entirely on your computer. Free download for Windows.">
+<meta name="theme-color" content="#070b10">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+  :root {
+    --void: #070b10;
+    --panel: #0c1219;
+    --raised: #121a23;
+    --line: #1f2b36;
+    --ink: #e6f1ee;
+    --dim: #9fb3ae;
+    --faint: #6f8580;
+    --spectral: #7cffd6;
+    --spectral-deep: #4fd8c0;
+    --warn: #ffc46b;
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--void);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--spectral); text-underline-offset: 3px; }
+  a:hover { color: #b6ffe8; }
+  :focus-visible { outline: 2px solid var(--spectral); outline-offset: 3px; border-radius: 4px; }
+  .wrap { width: min(1080px, 100% - 48px); margin-inline: auto; }
+  h1, h2, h3 { line-height: 1.15; margin: 0; letter-spacing: -0.015em; }
+  h1 { font-size: clamp(2.2rem, 5.2vw, 3.6rem); font-weight: 700; }
+  h2 { font-size: clamp(1.6rem, 3.2vw, 2.2rem); font-weight: 650; }
+  h3 { font-size: 1.1rem; font-weight: 650; }
+  p { margin: 0; }
+  code, kbd { font-family: var(--mono); font-size: 0.88em; }
+  kbd {
+    display: inline-block; padding: 1px 7px; border: 1px solid var(--line);
+    border-bottom-width: 2px; border-radius: 6px; background: var(--raised); color: var(--ink);
+  }
+  .eyebrow {
+    font: 600 0.78rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--spectral);
+  }
+
+  /* Header */
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(7, 11, 16, 0.82); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: 0.12em; }
+  .brand img { width: 30px; height: 30px; }
+  nav { display: flex; align-items: center; gap: 22px; font-size: 0.93rem; }
+  nav a { color: var(--dim); text-decoration: none; }
+  nav a:hover { color: var(--ink); }
+  nav a.pill { color: var(--void); background: var(--spectral); padding: 7px 14px; border-radius: 999px; font-weight: 650; }
+  nav a.pill:hover { background: #b6ffe8; color: var(--void); }
+  @media (max-width: 640px) { nav a:not(.pill) { display: none; } }
+
+  /* Hero */
+  .hero {
+    padding: 84px 0 72px;
+    background:
+      radial-gradient(900px 480px at 78% 8%, rgba(124, 255, 214, 0.10), transparent 62%),
+      radial-gradient(700px 420px at 8% 0%, rgba(79, 216, 192, 0.07), transparent 60%);
+  }
+  .hero .wrap { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 56px; align-items: center; }
+  .hero p.lead { margin-top: 20px; font-size: 1.18rem; color: var(--dim); max-width: 34em; }
+  .cta { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 24px; border-radius: 12px; font-weight: 650; font-size: 1.04rem;
+    text-decoration: none; border: 1px solid transparent;
+    transition: transform 120ms ease-out, background 120ms ease-out, border-color 120ms ease-out;
+  }
+  .btn.primary { background: var(--spectral); color: var(--void); box-shadow: 0 8px 32px rgba(124, 255, 214, 0.18); }
+  .btn.primary:hover { background: #b6ffe8; color: var(--void); transform: translateY(-1px); }
+  .btn.ghost { border-color: var(--line); color: var(--ink); background: transparent; }
+  .btn.ghost:hover { border-color: var(--spectral-deep); color: var(--ink); }
+  .btn svg { width: 20px; height: 20px; }
+  .meta { margin-top: 14px; font-size: 0.9rem; color: var(--faint); }
+  @media (max-width: 900px) {
+    .hero { padding-top: 56px; }
+    .hero .wrap { grid-template-columns: 1fr; gap: 40px; }
+  }
+
+  /* The overlay mock-up */
+  .screen {
+    position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(60% 70% at 30% 75%, rgba(40, 70, 90, 0.55), transparent 70%),
+      linear-gradient(180deg, #0a1118 0%, #05080c 100%);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  }
+  .screen::before {
+    content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(90deg, transparent 0 18%, rgba(255,255,255,0.025) 18% 19%, transparent 19% 62%, rgba(255,255,255,0.02) 62% 63%, transparent 63%),
+      linear-gradient(180deg, transparent 0 68%, rgba(0,0,0,0.5) 100%);
+  }
+  .screen .label { position: absolute; left: 16px; bottom: 12px; font: 0.72rem var(--mono); color: var(--faint); letter-spacing: 0.08em; }
+  .bubbles { position: absolute; top: 14px; right: 14px; width: min(64%, 330px); display: grid; gap: 8px; }
+  .bubble {
+    background: rgba(12, 18, 25, 0.92); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; font-size: 0.8rem; line-height: 1.45;
+    animation: bubble-in 260ms ease-out both;
+  }
+  .bubble.older { opacity: 0.5; animation-delay: 120ms; }
+  .bubble .q { color: var(--dim); font-family: var(--mono); font-size: 0.74rem; margin-bottom: 5px; }
+  .bubble .q::before { content: "› "; color: var(--spectral); }
+  .bubble b { color: var(--spectral); font-weight: 600; }
+  .bubble .src { margin-top: 6px; font-size: 0.68rem; color: var(--faint); }
+  @keyframes bubble-in { from { opacity: 0; transform: translateY(-12px); } }
+
+  /* Sections */
+  section { padding: 76px 0; border-top: 1px solid var(--line); }
+  .section-head { max-width: 40em; margin-bottom: 40px; }
+  .section-head h2 { margin-top: 12px; }
+  .section-head p { margin-top: 14px; color: var(--dim); }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .card p { margin-top: 8px; color: var(--dim); font-size: 0.97rem; }
+  .card .num { font: 600 0.8rem var(--mono); color: var(--spectral); margin-bottom: 12px; }
+
+  /* Install */
+  .install { display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 28px; align-items: start; }
+  @media (max-width: 900px) { .install { grid-template-columns: 1fr; } }
+  ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: step; }
+  ol.steps li {
+    counter-increment: step; position: relative;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 20px 18px 64px;
+  }
+  ol.steps li::before {
+    content: counter(step); position: absolute; left: 18px; top: 18px;
+    width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: rgba(124, 255, 214, 0.12); color: var(--spectral);
+    font: 600 0.9rem var(--mono);
+  }
+  ol.steps p { margin-top: 6px; color: var(--dim); font-size: 0.97rem; }
+  .note {
+    margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 0.9rem;
+    background: rgba(255, 196, 107, 0.08); border: 1px solid rgba(255, 196, 107, 0.3); color: #ffe2b3;
+  }
+  .side { display: grid; gap: 18px; }
+  .side ul { margin: 10px 0 0; padding-left: 1.1em; color: var(--dim); font-size: 0.96rem; }
+  .side li + li { margin-top: 6px; }
+  .side .btn { width: 100%; justify-content: center; margin-top: 14px; }
+  .hash { margin-top: 10px; font: 0.74rem/1.5 var(--mono); color: var(--faint); word-break: break-all; }
+
+  /* Questions */
+  details { border-bottom: 1px solid var(--line); padding: 16px 0; }
+  details:first-of-type { border-top: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--spectral); font-family: var(--mono); }
+  details[open] summary::after { content: "−"; }
+  details p { margin-top: 10px; color: var(--dim); max-width: 46em; }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--faint); font-size: 0.9rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .bubble { animation: none; }
+    .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="icon.svg" alt="">SPECTRE</a>
+    <nav aria-label="Page">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#questions">Questions</a>
+      <a class="pill" href="#install">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Local voice coach for Phasmophobia</p>
+      <h1 style="margin-top:16px">Ask out loud. Get the answer without leaving the game.</h1>
+      <p class="lead">Hold a key, say what you're stuck on, and SPECTRE answers in a small overlay in the corner of your screen, then tells you what to try next. It runs entirely on your PC: no account, no cloud, no subscription.</p>
+      <div class="cta">
+        <a class="btn primary" data-download href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn ghost" href="#install">Install steps</a>
+      </div>
+      <p class="meta"><span data-version>Free</span> · Windows 10 and 11 · needs <a href="https://ollama.com/download">Ollama</a></p>
+    </div>
+
+    <div class="screen" role="img" aria-label="Illustration of the SPECTRE overlay: two answer bubbles in the top-right corner of a game screen.">
+      <div class="bubbles" aria-hidden="true">
+        <div class="bubble">
+          <div class="q">we got freezing temps and no orbs</div>
+          9 ghosts still fit <b>Freezing Temperatures, no Ghost Orb</b>.<br>
+          <b>Next:</b> check for <b>EMF Level 5</b>. Either result cuts the list down.
+          <div class="src">[1] Evidence · wiki</div>
+        </div>
+        <div class="bubble older">
+          <div class="q">how do I find the ghost room</div>
+          Walk the house with the thermometer and look for the coldest room.
+          <div class="src">[2] Locating the ghost · wiki</div>
+        </div>
+      </div>
+      <div class="label" aria-hidden="true">ILLUSTRATION</div>
+    </div>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">How it works</p>
+      <h2>Three seconds of your attention, then back to the hunt</h2>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="num">01 · HOLD</div>
+        <h3>Hold the talk key and ask</h3>
+        <p>The default is <kbd>F9</kbd>; pick any key the game doesn't use. Your words appear in the overlay as you say them. The microphone is only open while you hold the key.</p>
+      </div>
+      <div class="card">
+        <div class="num">02 · ANSWER</div>
+        <h3>A sourced answer appears</h3>
+        <p>SPECTRE searches a knowledge base built from the game's wiki and patch notes, and a local language model writes the answer from what it found, with the sources listed.</p>
+      </div>
+      <div class="card">
+        <div class="num">03 · NEXT</div>
+        <h3>It tells you what to try next</h3>
+        <p>Report evidence as you find it and SPECTRE keeps the checklist, narrows the ghost list, and suggests the test that rules out the most.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Features</p>
+      <h2>Built to stay out of your way</h2>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Everything stays on your PC</h3>
+        <p>Speech recognition, search and the language model all run locally. Your voice is never uploaded. The network is used only to download models and the sources you choose.</p>
+      </div>
+      <div class="card">
+        <h3>Starts and stops with the game</h3>
+        <p>A tiny watcher waits for the game to launch, starts SPECTRE, and closes it when you quit. Nothing heavy runs while you aren't playing.</p>
+      </div>
+      <div class="card">
+        <h3>An overlay, not a window</h3>
+        <p>Answers show in the top-right corner, click-through and always on top, then fade after a few seconds. <kbd>F10</kbd> brings the chat log back.</p>
+      </div>
+      <div class="card">
+        <h3>Answers with sources</h3>
+        <p>Every answer cites what it was written from, marked official, wiki, community or your own note. If nothing covers the question, it says so and doesn't guess.</p>
+      </div>
+      <div class="card">
+        <h3>Remembers the investigation</h3>
+        <p>Evidence you confirm or rule out is tracked for the contract. Ask "what do we have so far?" for the checklist, or say "new contract" to start over.</p>
+      </div>
+      <div class="card">
+        <h3>Add your own sources</h3>
+        <p>Feed it wiki pages, web guides, YouTube captions, PDFs, spreadsheets or typed notes, from the settings window or the <code>spectre-kb</code> command.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Install</p>
+      <h2>Set up in five steps</h2>
+      <p>The installer is small. The first setup downloads a few gigabytes of models, so start it before you want to play.</p>
+    </div>
+    <div class="install">
+      <ol class="steps">
+        <li>
+          <h3>Install Ollama</h3>
+          <p>SPECTRE uses <a href="https://ollama.com/download">Ollama</a> to run its language model. Download it, install it, and leave it running.</p>
+        </li>
+        <li>
+          <h3>Download and run the SPECTRE installer</h3>
+          <p><a data-download href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">SPECTRE-setup.exe</a> installs for your user account only and needs no administrator rights.</p>
+          <p class="note">The installer isn't code-signed yet, so Windows may show "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>.</p>
+        </li>
+        <li>
+          <h3>Open SPECTRE and run setup</h3>
+          <p>Start SPECTRE from the Start menu. On the <b>Setup</b> tab, press <b>Run setup</b>. It downloads the language model, the speech model and the Phasmophobia knowledge base, and shows a tick for each part when it's ready.</p>
+        </li>
+        <li>
+          <h3>Let it start with the game</h3>
+          <p>On the same tab, tick <b>Start the watcher when I sign in to Windows</b>. From then on SPECTRE appears when Phasmophobia starts and leaves when it closes.</p>
+        </li>
+        <li>
+          <h3>Play</h3>
+          <p>Run the game in <b>borderless</b> or <b>windowed</b> mode, hold <kbd>F9</kbd>, and ask. Change the keys, microphone and models in settings at any time.</p>
+        </li>
+      </ol>
+
+      <div class="side">
+        <div class="card">
+          <h3>Download</h3>
+          <p data-release>Latest release for Windows, 64-bit.</p>
+          <a class="btn primary" data-download href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">Download installer</a>
+          <p class="hash" data-hash hidden></p>
+          <p style="margin-top:12px;font-size:0.9rem"><a href="https://github.com/joshuadarron/spectre/releases">All releases and checksums</a></p>
+        </div>
+        <div class="card">
+          <h3>What you need</h3>
+          <ul>
+            <li>Windows 10 or 11, 64-bit</li>
+            <li>Ollama</li>
+            <li>A microphone</li>
+            <li>About 5 GB of free disk space</li>
+            <li>A graphics card with a few gigabytes of memory to spare beside the game. Without one, answers still work but arrive slowly.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="questions">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Questions</p>
+      <h2>Good to know before you install</h2>
+    </div>
+    <details>
+      <summary>Does anything I say leave my computer?</summary>
+      <p>No. Recording happens only while you hold the talk key, the audio is transcribed on your machine and then discarded, and the language model runs locally through Ollama. SPECTRE has no account and sends no telemetry.</p>
+    </details>
+    <details>
+      <summary>Why can't I see the overlay?</summary>
+      <p>Windows doesn't let any window draw over an exclusive-fullscreen game. Switch the game to borderless or windowed mode. The overlay also fades a few seconds after an answer; press <kbd>F10</kbd> to bring it back.</p>
+    </details>
+    <details>
+      <summary>Which games does it support?</summary>
+      <p>Phasmophobia is the first. Each game is a profile: its process name, its sources and, optionally, how to read its evidence table. More profiles can be added without changing the app.</p>
+    </details>
+    <details>
+      <summary>How fast are the answers?</summary>
+      <p>Evidence checklists and ghost shortlists are computed, so they're instant. Answers written by the language model take a few seconds on a recent graphics card and longer on the processor alone. You can pick a larger or smaller model in settings.</p>
+    </details>
+    <details>
+      <summary>Is it allowed alongside the game?</summary>
+      <p>SPECTRE doesn't read or change the game: it only checks whether the game's process is running and draws its own window on top. It gives the same information you'd find by tabbing out to the wiki.</p>
+    </details>
+    <details>
+      <summary>How do I remove it?</summary>
+      <p>Uninstall SPECTRE from Windows settings. Models and the knowledge base live in <code>%APPDATA%\spectre</code>; delete that folder to remove them too. Language models pulled through Ollama are removed with <code>ollama rm</code>.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>SPECTRE is an independent project and is not affiliated with Kinetic Games.</span>
+    <span><a href="https://github.com/joshuadarron/spectre">Source on GitHub</a></span>
+  </div>
+</footer>
+
+<script>
+  // Fills in the current version, size and checksum link from the latest
+  // release. The plain links above work without it.
+  (async () => {
+    try {
+      const response = await fetch("https://api.github.com/repos/joshuadarron/spectre/releases/latest");
+      if (!response.ok) return;
+      const release = await response.json();
+      const installer = release.assets.find((asset) => asset.name === "SPECTRE-setup.exe");
+      if (!installer) return;
+      const megabytes = (installer.size / 1048576).toFixed(1);
+      const date = new Date(release.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+      document.querySelectorAll("[data-download]").forEach((link) => (link.href = installer.browser_download_url));
+      document.querySelector("[data-version]").textContent = `Free · ${release.tag_name}`;
+      document.querySelector("[data-release]").textContent = `${release.tag_name} for Windows, 64-bit · ${megabytes} MB · ${date}`;
+      if (installer.digest) {
+        const hash = document.querySelector("[data-hash]");
+        hash.textContent = installer.digest.replace("sha256:", "SHA-256 ");
+        hash.hidden = false;
+      }
+    } catch {
+      // Offline or rate-limited: the static links still point at the latest release.
+    }
+  })();
+</script>
+</body>
+</html>

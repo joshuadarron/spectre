@@ -177,7 +177,11 @@ fn setup_app(app: &AppHandle, launch: &Launch) -> Result<bool> {
         return Ok(true);
     }
     if !start_assistant(app, launch.game_check)? {
-        return Ok(false);
+        // Started by hand with no game open, as from the Start menu after
+        // installing: show settings, where setup lives, rather than
+        // vanishing without a word.
+        overlay::open_settings(app)?;
+        return Ok(true);
     }
     if let Some(question) = launch.ask.clone() {
         ask_in_overlay(app, question);
