@@ -37,6 +37,7 @@ pub struct OverlayConfig {
     max_messages: usize,
     /// Seconds the overlay stays up after an answer before fading.
     linger_secs: u32,
+    theme: spectre_core::settings::Theme,
     game: String,
 }
 
@@ -49,6 +50,7 @@ pub fn overlay_config(state: State<'_, AppState>) -> OverlayConfig {
         recording_mode: settings.recording_mode,
         max_messages: settings.max_messages.max(1),
         linger_secs: settings.overlay_linger_secs.max(1),
+        theme: settings.theme,
         game: state.profile.name.clone(),
     }
 }

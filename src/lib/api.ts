@@ -5,6 +5,9 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type RecordingMode = "push_to_talk" | "toggle";
 
+/** Colours of both windows. Mirrors `Theme` in `spectre-core`. */
+export type Theme = "dark" | "light";
+
 export interface Settings {
   game: string;
   hotkey: string;
@@ -24,6 +27,7 @@ export interface Settings {
   max_messages: number;
   overlay_scale: number;
   overlay_linger_secs: number;
+  theme: Theme;
   trace_enabled: boolean;
   trace_days: number;
   game_version: string;
@@ -35,6 +39,7 @@ export interface OverlayConfig {
   recording_mode: RecordingMode;
   max_messages: number;
   linger_secs: number;
+  theme: Theme;
   game: string;
 }
 

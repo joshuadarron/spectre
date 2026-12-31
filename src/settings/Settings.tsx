@@ -9,10 +9,18 @@ import {
   type AppInfo,
   type Settings as SettingsData,
   type SetupStatus,
+  type Theme,
 } from "../lib/api";
+import { applyTheme, themeFrom } from "../lib/theme";
 import { acceleratorFor } from "./hotkey";
 import { KnowledgePanel } from "./KnowledgePanel";
 import { Button, Field, FeedbackLine, Section, Select, TextInput, type Feedback } from "./ui";
+
+/** The Appearance choices, in the order they are offered. */
+const THEMES: { value: Theme; label: string }[] = [
+  { value: "dark", label: "Dark" },
+  { value: "light", label: "Light" },
+];
 
 const TABS = ["Setup", "Voice", "AI", "Knowledge", "Try it"] as const;
 type Tab = (typeof TABS)[number];
@@ -58,7 +66,7 @@ function HotkeyInput({
         onBlur={() => setCapturing(false)}
         onKeyDown={onKeyDown}
         className={`min-w-44 rounded-md border px-3 py-1.5 text-left font-mono text-[12.5px] outline-none ${
-          capturing ? "border-spectral text-spectral" : "border-line bg-void text-ink hover:border-spectral/50"
+          capturing ? "border-lime-ink text-lime-ink" : "border-line bg-void text-ink hover:border-purple"
         }`}
       >
         {capturing ? "Press a key… (Esc cancels)" : value || "None"}
@@ -71,7 +79,7 @@ function HotkeyInput({
 function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail?: string }) {
   return (
     <li className="flex items-baseline gap-3 text-[13px]">
-      <span className={`w-16 font-mono text-[11px] font-semibold ${ok ? "text-spectral" : "text-warn"}`}>
+      <span className={`w-16 font-mono text-[11px] font-semibold ${ok ? "text-lime-ink" : "text-warn"}`}>
         {ok ? "READY" : "MISSING"}
       </span>
       <span className="text-ink">{label}</span>
@@ -186,7 +194,7 @@ function SetupPanel({ settings, info }: { settings: SettingsData; info: AppInfo 
         <label className="flex items-center gap-2.5 text-[13px]">
           <input
             type="checkbox"
-            className="h-4 w-4 accent-[#7cffd6]"
+            className="h-4 w-4 accent-lime"
             checked={autostart ?? false}
             disabled={autostart === null}
             onChange={(event) => void toggleAutostart(event.target.checked)}
@@ -307,6 +315,27 @@ function VoicePanel({ settings, update }: { settings: SettingsData; update: Upda
         </Field>
       </Section>
 
+      <Section
+        title="Appearance"
+        hint="Colours of this window and the overlay. The overlay does not follow the Windows theme, because it sits on top of the game."
+      >
+        <Field label="Theme">
+          <Select
+            value={settings.theme}
+            onChange={(event) => {
+              update("theme", themeFrom(event.target.value));
+            }}
+          >
+            {THEMES.map((theme) => {
+              return (
+                <option key={theme.value} value={theme.value}>
+                  {theme.label}
+                </option>
+              );
+            })}
+          </Select>
+        </Field>
+      </Section>
     </div>
   );
 }
@@ -333,7 +362,7 @@ function AiPanel({ settings, update, info }: { settings: SettingsData; update: U
         <label className="flex items-center gap-2.5 text-[13px]">
           <input
             type="checkbox"
-            className="h-4 w-4 accent-[#7cffd6]"
+            className="h-4 w-4 accent-lime"
             checked={settings.preload_models}
             onChange={(event) => update("preload_models", event.target.checked)}
           />
@@ -394,7 +423,7 @@ function AiPanel({ settings, update, info }: { settings: SettingsData; update: U
         <label className="flex items-center gap-2.5 text-[13px]">
           <input
             type="checkbox"
-            className="h-4 w-4 accent-[#7cffd6]"
+            className="h-4 w-4 accent-lime"
             checked={settings.trace_enabled}
             onChange={(event) => update("trace_enabled", event.target.checked)}
           />
@@ -473,7 +502,7 @@ function TryPanel({ info }: { info: AppInfo }) {
           <ol className="space-y-1 border-t border-line pt-3 text-[12px]">
             {answer.sources.map((source) => (
               <li key={source.index} className={source.cited ? "text-ink" : "text-faint"}>
-                <span className="mr-2 font-mono text-spectral">[{source.index}]</span>
+                <span className="mr-2 font-mono text-lime-ink">[{source.index}]</span>
                 {sourceLine(source)}
                 {source.uri.startsWith("http") && <span className="ml-2 break-all text-dim">{source.uri}</span>}
               </li>
@@ -499,6 +528,8 @@ export function Settings() {
         setInfo(loadedInfo);
         setSaved(loadedSettings);
         setDraft(loadedSettings);
+        // The window opened in the remembered theme; the saved one decides.
+        applyTheme(loadedSettings.theme);
       },
       (error) => setFeedback({ kind: "error", text: errorText(error) }),
     );
@@ -521,6 +552,7 @@ export function Settings() {
     try {
       await api.saveSettings(draft);
       setSaved(draft);
+      applyTheme(draft.theme);
       setFeedback({ kind: "ok", text: "Saved." });
     } catch (error) {
       setFeedback({ kind: "error", text: errorText(error) });
@@ -531,7 +563,7 @@ export function Settings() {
   return (
     <div className="flex h-full">
       <nav className="flex w-48 shrink-0 flex-col border-r border-line bg-panel p-4">
-        <p className="font-mono text-[13px] font-semibold tracking-[0.3em] text-spectral">SPECTRE</p>
+        <p className="font-mono text-[13px] font-semibold tracking-[0.3em] text-lime-ink">SPECTRE</p>
         <p className="mb-6 mt-1 text-[11.5px] text-dim">
           {info.game} · v{info.version}
         </p>

@@ -1,17 +1,80 @@
 @import "tailwindcss";
 
-@theme {
-  --color-void: #070b10;
-  --color-panel: #0c1219;
-  --color-raised: #121a23;
-  --color-line: #1f2b36;
-  --color-ink: #e6f1ee;
-  --color-dim: #8fa5a0;
-  --color-faint: #5d716d;
-  --color-spectral: #7cffd6;
-  --color-danger: #ff6b78;
-  --color-warn: #ffc46b;
+/* The raw palette. Dark is the default: the overlay sits on a game, so the
+   theme follows the Appearance setting and never the system preference. */
+:root,
+[data-theme="dark"] {
+  --sp-void: #17171c;
+  --sp-panel: #1e1e25;
+  --sp-raised: #26262f;
+  --sp-line: #34343f;
+  --sp-ink: #ececf1;
+  --sp-dim: #a9a9b8;
+  --sp-faint: #7d7d90;
+  --sp-lime: #b6ff3c;
+  --sp-lime-hover: #d2ff7a;
+  --sp-lime-ink: #b6ff3c;
+  --sp-on-lime: #14180a;
+  --sp-purple: #8b5cf6;
+  --sp-purple-ink: #c4b5fd;
+  --sp-danger: #ff6b78;
+  --sp-danger-bg: #24121a;
+  --sp-warn: #ffc46b;
+  --sp-shade: rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
 
+/* Eggshell, never white. Lime is too pale to read as text here, so
+   --sp-lime-ink turns into a deep green. */
+[data-theme="light"] {
+  --sp-void: #f2ecdd;
+  --sp-panel: #f9f5ea;
+  --sp-raised: #e9e2d0;
+  --sp-line: #d6cdb8;
+  --sp-ink: #1d1c22;
+  --sp-dim: #4c4a55;
+  --sp-faint: #6c6975;
+  --sp-lime: #b6ff3c;
+  --sp-lime-hover: #a4f01f;
+  --sp-lime-ink: #3d6608;
+  --sp-on-lime: #14180a;
+  --sp-purple: #6d3fe0;
+  --sp-purple-ink: #5b2fc9;
+  --sp-danger: #c22a3a;
+  --sp-danger-bg: #fbe4e2;
+  --sp-warn: #8a5a00;
+  --sp-shade: rgba(60, 50, 20, 0.22);
+  color-scheme: light;
+}
+
+/* `inline` makes each utility read the --sp-* variable where it is used, so
+   the colours follow whichever theme is set on the element's ancestors. */
+@theme inline {
+  --color-void: var(--sp-void);
+  --color-panel: var(--sp-panel);
+  --color-raised: var(--sp-raised);
+  --color-line: var(--sp-line);
+  --color-ink: var(--sp-ink);
+  --color-dim: var(--sp-dim);
+  --color-faint: var(--sp-faint);
+  /* Lime as a fill, and the text that sits on it. */
+  --color-lime: var(--sp-lime);
+  --color-lime-hover: var(--sp-lime-hover);
+  --color-on-lime: var(--sp-on-lime);
+  /* Lime as text or a thin stroke. */
+  --color-lime-ink: var(--sp-lime-ink);
+  --color-purple: var(--sp-purple);
+  --color-purple-ink: var(--sp-purple-ink);
+  /* A bubble's edge: purple settled into the hairline colour. */
+  --color-bubble-line: color-mix(in srgb, var(--sp-purple) 40%, var(--sp-line));
+  --color-danger: var(--sp-danger);
+  --color-danger-bg: var(--sp-danger-bg);
+  --color-warn: var(--sp-warn);
+  /* Drop shadows; the alpha is part of the colour. */
+  --color-shade: var(--sp-shade);
+}
+
+@theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
@@ -89,7 +152,7 @@ body,
 body {
   margin: 0;
   font-family: var(--font-sans);
-  color: var(--color-ink);
+  color: var(--sp-ink);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -102,5 +165,5 @@ html[data-window="overlay"] body {
 }
 
 html[data-window="settings"] body {
-  background: var(--color-void);
+  background: var(--sp-void);
 }

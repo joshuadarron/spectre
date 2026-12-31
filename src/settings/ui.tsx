@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAt
 
 const control =
   "w-full rounded-md border border-line bg-void px-2.5 py-1.5 text-[13px] text-ink outline-none " +
-  "placeholder:text-faint focus:border-spectral/60 disabled:opacity-50";
+  "placeholder:text-faint focus:border-lime-ink disabled:opacity-50";
 
 export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -39,8 +39,8 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" }) {
   const styles = {
-    primary: "border-spectral/70 bg-spectral text-void hover:bg-[#a4ffe3]",
-    secondary: "border-line bg-raised text-ink hover:border-spectral/50",
+    primary: "border-lime bg-lime text-on-lime hover:border-lime-hover hover:bg-lime-hover",
+    secondary: "border-line bg-raised text-ink hover:border-purple",
     danger: "border-danger/60 bg-transparent text-danger hover:bg-danger/10",
   }[variant];
   return (
@@ -57,7 +57,7 @@ export type Feedback = { kind: "ok" | "error" | "busy"; text: string } | null;
 
 export function FeedbackLine({ feedback }: { feedback: Feedback }) {
   if (!feedback) return null;
-  const color = { ok: "text-spectral", error: "text-danger", busy: "text-dim" }[feedback.kind];
+  const color = { ok: "text-lime-ink", error: "text-danger", busy: "text-dim" }[feedback.kind];
   return (
     <p role={feedback.kind === "error" ? "alert" : "status"} className={`text-[12px] leading-relaxed ${color}`}>
       {feedback.text}

@@ -23,6 +23,14 @@ const AUTHORITIES: { value: Authority; label: string }[] = [
 
 const DOCUMENT_EXTENSIONS = ["pdf", "docx", "md", "markdown", "txt", "csv", "tsv", "xlsx", "xls", "ods", "html", "htm", "srt", "vtt"];
 
+/** How each authority is coloured in the source list. */
+const AUTHORITY_STYLE: Record<Authority, string> = {
+  official: "text-purple-ink",
+  wiki: "text-dim",
+  community: "text-warn",
+  user: "text-dim",
+};
+
 /** Rows shown at once; the list is filtered rather than paged. */
 const VISIBLE_ROWS = 200;
 
@@ -84,7 +92,7 @@ function SourceTable({
                 </p>
               </td>
               <td className="px-2 py-1.5 text-dim">{source.kind.replace("_", " ")}</td>
-              <td className={`px-2 py-1.5 ${source.authority === "official" ? "text-spectral" : source.authority === "community" ? "text-warn" : "text-dim"}`}>
+              <td className={`px-2 py-1.5 ${AUTHORITY_STYLE[source.authority]}`}>
                 {source.authority}
               </td>
               <td className="px-2 py-1.5 font-mono text-[11px] text-dim">{source.game_version ?? ""}</td>
@@ -282,7 +290,7 @@ export function KnowledgePanel({ info }: { info: AppInfo }) {
             rows={3}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            className="w-full rounded-md border border-line bg-void px-2.5 py-1.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-spectral/60"
+            className="w-full rounded-md border border-line bg-void px-2.5 py-1.5 text-[13px] text-ink outline-none placeholder:text-faint focus:border-lime-ink"
             placeholder="Something you tested or want remembered"
           />
         </Field>

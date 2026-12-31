@@ -14,6 +14,17 @@ pub enum RecordingMode {
     Toggle,
 }
 
+/// Colours of the settings window and the overlay.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    /// The default: the overlay sits on a game, so it never follows the
+    /// system theme.
+    #[default]
+    Dark,
+    Light,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -54,6 +65,8 @@ pub struct Settings {
     /// How long the overlay stays up after an answer before fading away.
     /// The hide-overlay hotkey brings it back and keeps it up.
     pub overlay_linger_secs: u32,
+    /// Dark or light, for both windows.
+    pub theme: Theme,
     /// Keep a record of how each question was handled, in the data
     /// folder's `traces` directory.
     pub trace_enabled: bool,
@@ -85,6 +98,7 @@ impl Default for Settings {
             max_messages: 4,
             overlay_scale: 1.0,
             overlay_linger_secs: 8,
+            theme: Theme::Dark,
             trace_enabled: true,
             trace_days: 7,
             game_version: String::new(),
