@@ -4323,7 +4323,7 @@ dependencies = [
 
 [[package]]
 name = "spectre"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "cpal",
@@ -4343,7 +4343,7 @@ dependencies = [
 
 [[package]]
 name = "spectre-cli"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4354,7 +4354,7 @@ dependencies = [
 
 [[package]]
 name = "spectre-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "calamine",
@@ -4383,7 +4383,7 @@ dependencies = [
 
 [[package]]
 name = "spectre-watcher"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "single-instance",
