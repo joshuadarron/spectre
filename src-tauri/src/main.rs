@@ -20,9 +20,10 @@ mod transcribe;
 mod voice;
 
 use anyhow::{Context, Result};
+use serde_json::json;
 use spectre_core::process::ProcessWatcher;
 use spectre_core::settings::Settings;
-use spectre_core::{game, setup};
+use spectre_core::{game, setup, telemetry};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent};
@@ -170,18 +171,33 @@ fn setup_app(app: &AppHandle, launch: &Launch) -> Result<bool> {
         settings.game = game.clone();
     }
     let profile = game::load_profile(&settings.game)?;
+    // Set up before anything can report. It sends nothing until the player
+    // has agreed to sharing, and nothing at all in a build without keys.
+    telemetry::init(&settings);
+    tauri::async_runtime::spawn(telemetry::run());
+    let has_answered = settings.share_usage.is_some();
     app.manage(AppState::new(Mode::SettingsOnly, settings, profile)?);
+    overlay::report_screen(app);
 
-    if launch.mode == Mode::SettingsOnly {
+    let is_assistant = launch.mode == Mode::Assistant && start_assistant(app, launch.game_check)?;
+    let mode = if is_assistant {
+        "assistant"
+    } else {
+        "settings"
+    };
+    telemetry::event("app_started", json!({ "mode": mode }));
+    if !is_assistant {
+        // Asked for, or started by hand with no game open, as from the
+        // Start menu after installing: show settings, where setup lives,
+        // rather than vanishing without a word.
         overlay::open_settings(app)?;
         return Ok(true);
     }
-    if !start_assistant(app, launch.game_check)? {
-        // Started by hand with no game open, as from the Start menu after
-        // installing: show settings, where setup lives, rather than
-        // vanishing without a word.
+    if !has_answered {
+        // The sharing question is asked in the settings window, and it is
+        // asked before anything else, so it has to be put in front of
+        // someone who upgraded and only ever sees the overlay.
         overlay::open_settings(app)?;
-        return Ok(true);
     }
     if let Some(question) = launch.ask.clone() {
         ask_in_overlay(app, question);
@@ -241,6 +257,10 @@ fn main() {
             commands::ask,
             commands::autostart_enabled,
             commands::set_autostart,
+            commands::privacy_info,
+            commands::set_sharing,
+            commands::open_privacy_policy,
+            commands::chat_log_opened,
         ])
         .setup(move |app| {
             match setup_app(app.handle(), &launch) {

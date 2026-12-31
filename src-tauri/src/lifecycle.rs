@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 
+use serde_json::json;
 use spectre_core::process::ProcessWatcher;
+use spectre_core::telemetry;
 use tauri::{AppHandle, Manager};
 
 use crate::state::AppState;
@@ -11,6 +13,9 @@ use crate::voice;
 const POLL: Duration = Duration::from_secs(2);
 /// How long shutdown waits for Ollama to release its models.
 const UNLOAD_TIMEOUT: Duration = Duration::from_secs(3);
+/// How long shutdown waits for queued telemetry to be sent. What is not
+/// sent in time stays queued for the next start.
+const FLUSH_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Exits the app once the game's process is gone, whether it was closed
 /// normally or crashed: either way it is no longer in the process list.
@@ -37,12 +42,20 @@ pub fn shutdown(app: &AppHandle) {
     let ollama = state.answerer().ollama().clone();
     // Hand the VRAM back to the game (or the desktop) straight away rather
     // than leaving the models loaded until Ollama's own timeout.
+    telemetry::event(
+        "app_stopped",
+        json!({ "session_secs": telemetry::session_secs() }),
+    );
     tauri::async_runtime::block_on(async {
         let unload = async {
             let _ = ollama.unload(&settings.chat_model).await;
             let _ = ollama.unload(&settings.embedding_model).await;
         };
-        let _ = tokio::time::timeout(UNLOAD_TIMEOUT, unload).await;
+        // Side by side, so the two waits do not add up.
+        let _ = tokio::join!(
+            tokio::time::timeout(UNLOAD_TIMEOUT, unload),
+            telemetry::flush(FLUSH_TIMEOUT),
+        );
     });
     let child = state
         .ollama_child

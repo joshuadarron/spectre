@@ -3,6 +3,7 @@
 use anyhow::{Context, Result};
 use serde::Serialize;
 use spectre_core::answer::AnswerSource;
+use spectre_core::telemetry;
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder,
 };
@@ -160,7 +161,21 @@ pub fn layout(app: &AppHandle, scale: f64) -> Result<()> {
         origin.y + MARGIN,
     ))?;
     window.set_zoom(scale)?;
+    let pixels = |logical: f64| (logical * factor).round() as u32;
+    telemetry::set_display(
+        Some([monitor.size().width, monitor.size().height]),
+        Some([pixels(width), pixels(height)]),
+    );
     Ok(())
+}
+
+/// Tells telemetry the primary display's size. The overlay reports it too
+/// when it is laid out; this covers a run that only shows settings.
+pub fn report_screen(app: &AppHandle) {
+    let Ok(Some(monitor)) = app.primary_monitor() else {
+        return;
+    };
+    telemetry::set_display(Some([monitor.size().width, monitor.size().height]), None);
 }
 
 /// Creates the overlay in the top-right corner of the primary display.

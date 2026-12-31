@@ -14,6 +14,7 @@ import {
 import { applyTheme, themeFrom } from "../lib/theme";
 import { acceleratorFor } from "./hotkey";
 import { KnowledgePanel } from "./KnowledgePanel";
+import { ConsentScreen, PrivacyPanel } from "./Privacy";
 import { Button, Field, FeedbackLine, Section, Select, TextInput, type Feedback } from "./ui";
 
 /** The Appearance choices, in the order they are offered. */
@@ -22,7 +23,7 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: "light", label: "Light" },
 ];
 
-const TABS = ["Setup", "Voice", "AI", "Knowledge", "Try it"] as const;
+const TABS = ["Setup", "Voice", "AI", "Knowledge", "Privacy", "Try it"] as const;
 type Tab = (typeof TABS)[number];
 
 /** The latest progress line from a long-running backend job. */
@@ -418,7 +419,7 @@ function AiPanel({ settings, update, info }: { settings: SettingsData; update: U
 
       <Section
         title="Trace"
-        hint="A record of how each question was handled: what was heard, what was searched, the full prompt, the model's raw reply and timings. It holds what you said as text, never audio, and stays on this computer."
+        hint="A record of how each question was handled: what was heard, what was searched, the full prompt, the model's raw reply and timings. It holds what you said as text, never audio. The copy kept here stays on this computer. If sharing is on (see Privacy), each question is also sent for evaluation, whether or not a copy is kept here."
       >
         <label className="flex items-center gap-2.5 text-[13px]">
           <input
@@ -560,6 +561,21 @@ export function Settings() {
   };
   const editable = tab === "Voice" || tab === "AI";
 
+  // The sharing choice is saved the moment it is made, apart from the rest
+  // of the form, so both copies of the settings take the new value and the
+  // form does not look edited because of it.
+  const answerSharing = async (isSharing: boolean): Promise<void> => {
+    const updated = await api.setSharing(isSharing);
+    setSaved({ ...saved, share_usage: updated.share_usage });
+    setDraft({ ...draft, share_usage: updated.share_usage });
+  };
+
+  // Asked before anything else is shown, and again on every launch until
+  // it has been answered. Nothing is sent while it is unanswered.
+  if (saved.share_usage === null) {
+    return <ConsentScreen onAnswer={answerSharing} />;
+  }
+
   return (
     <div className="flex h-full">
       <nav className="flex w-48 shrink-0 flex-col border-r border-line bg-panel p-4">
@@ -595,6 +611,7 @@ export function Settings() {
             {tab === "Voice" && <VoicePanel settings={draft} update={update} />}
             {tab === "AI" && <AiPanel settings={draft} update={update} info={info} />}
             {tab === "Knowledge" && <KnowledgePanel info={info} />}
+            {tab === "Privacy" && <PrivacyPanel isSharing={saved.share_usage} onChange={answerSharing} />}
             {tab === "Try it" && <TryPanel info={info} />}
           </div>
         </main>

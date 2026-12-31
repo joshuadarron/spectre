@@ -9,6 +9,7 @@ use spectre_core::answer::Answerer;
 use spectre_core::game::GameProfile;
 use spectre_core::identify;
 use spectre_core::settings::Settings;
+use spectre_core::telemetry;
 
 use crate::audio::Recorder;
 use crate::overlay::Outbox;
@@ -123,8 +124,25 @@ impl AppState {
         *self
             .settings
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings;
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings.clone();
+        telemetry::configure(&settings);
         Ok(())
+    }
+
+    /// Records the player's answer to the sharing question and saves it.
+    /// Unlike [`Self::replace_settings`] this leaves the answerer alone, so
+    /// answering does not cost the conversation its memory.
+    pub fn set_sharing(&self, is_sharing: bool) -> Result<Settings> {
+        let mut settings = self.settings();
+        settings.share_usage = Some(is_sharing);
+        settings.save()?;
+        *self
+            .settings
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings.clone();
+        // Applied at once: a "no" stops the sender and empties the outbox.
+        telemetry::configure(&settings);
+        Ok(settings)
     }
 
     pub fn phase(&self) -> MutexGuard<'_, Phase> {

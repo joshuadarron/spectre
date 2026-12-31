@@ -27,6 +27,7 @@ pdf-extract = "0.7"
 quick-xml = "0.37"
 csv = "1"
 calamine = "0.41"
+uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"

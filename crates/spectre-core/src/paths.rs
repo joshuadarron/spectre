@@ -50,6 +50,17 @@ pub fn first_setup_marker() -> Result<PathBuf> {
     Ok(data_dir()?.join("first-setup-done"))
 }
 
+/// The random id that names this install to the telemetry sinks. Kept in its
+/// own file, apart from settings, so resetting settings keeps it.
+pub fn install_id_file() -> Result<PathBuf> {
+    Ok(data_dir()?.join("install-id"))
+}
+
+/// Usage events and traces waiting to be sent (see `telemetry`).
+pub fn telemetry_outbox_file() -> Result<PathBuf> {
+    Ok(data_dir()?.join("outbox.sqlite"))
+}
+
 /// A record of how each question was handled (see `trace`).
 pub fn traces_dir() -> Result<PathBuf> {
     subdir("traces")

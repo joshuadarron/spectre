@@ -42,7 +42,20 @@ jobs:
       # whisper.cpp's bindings are generated at build time and need libclang.
       - run: ./scripts/fetch-libclang.ps1
 
+      # The telemetry keys are compiled into the app: they are read with
+      # option_env! in crates/spectre-core/src/telemetry/config.rs and
+      # nowhere else. Each comes from a repository secret of the same name.
+      # A secret that is not set leaves its sink switched off, so the build
+      # works without them and sends nothing. SPECTRE_POSTHOG_HOST and
+      # SPECTRE_EVAL_CONTENT_TYPE are optional and have defaults.
+      # Never write the values into this file or anywhere in the repository.
       - name: Build the installer
+        env:
+          SPECTRE_POSTHOG_KEY: ${{ secrets.SPECTRE_POSTHOG_KEY }}
+          SPECTRE_POSTHOG_HOST: ${{ secrets.SPECTRE_POSTHOG_HOST }}
+          SPECTRE_EVAL_URL: ${{ secrets.SPECTRE_EVAL_URL }}
+          SPECTRE_EVAL_KEY: ${{ secrets.SPECTRE_EVAL_KEY }}
+          SPECTRE_EVAL_CONTENT_TYPE: ${{ secrets.SPECTRE_EVAL_CONTENT_TYPE }}
         run: pnpm bundle
 
       - name: Collect the installer

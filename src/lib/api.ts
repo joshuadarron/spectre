@@ -31,7 +31,18 @@ export interface Settings {
   trace_enabled: boolean;
   trace_days: number;
   game_version: string;
+  /** Whether usage and questions are shared. Null until the player has been asked. */
+  share_usage: boolean | null;
 }
+
+/** What the Privacy section shows. Mirrors `PrivacyInfo` in `src-tauri/src/commands.rs`. */
+export type PrivacyInfo = {
+  share_usage: boolean | null;
+  /** The random id this install is known by. Empty when it could not be read. */
+  install_id: string;
+  /** False in a build without reporting keys, which sends nothing whatever the answer. */
+  can_send: boolean;
+};
 
 export interface OverlayConfig {
   hotkey: string;
@@ -171,6 +182,18 @@ export const api = {
   ask: (question: string) => invoke<Answer>("ask", { question }),
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
+  privacyInfo: () => {
+    return invoke<PrivacyInfo>("privacy_info");
+  },
+  setSharing: (share: boolean) => {
+    return invoke<Settings>("set_sharing", { share });
+  },
+  openPrivacyPolicy: () => {
+    return invoke<void>("open_privacy_policy");
+  },
+  chatLogOpened: () => {
+    return invoke<void>("chat_log_opened");
+  },
 };
 
 /** Tauri rejects with the backend's error string; anything else is a bug. */

@@ -11,7 +11,7 @@ use spectre_core::kb::{Ingested, KnowledgeBase};
 use spectre_core::ollama::Ollama;
 use spectre_core::settings::Settings;
 use spectre_core::trace::{self, Trace};
-use spectre_core::{identify, setup};
+use spectre_core::{identify, setup, telemetry};
 
 #[derive(Parser)]
 #[command(name = "spectre-kb", version, about = "Manage SPECTRE knowledge bases")]
@@ -77,6 +77,19 @@ enum Command {
     Table,
     /// Re-embed everything after changing the embedding model.
     Reindex,
+    /// Look at what is shared with the developer. This tool sends nothing
+    /// itself: only the app does, and only once you have agreed to it.
+    Telemetry {
+        #[command(subcommand)]
+        command: TelemetryCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum TelemetryCommand {
+    /// Show whether sharing is on, this install's id, where this build can
+    /// send to, and how much is waiting to be sent.
+    Status,
 }
 
 #[derive(Args)]
@@ -142,6 +155,29 @@ fn print_status(status: &setup::Status) {
         mark(status.kb_chunks > 0),
         status.kb_sources,
         status.kb_chunks
+    );
+}
+
+fn print_telemetry_status(status: &telemetry::Status) {
+    let sharing = match status.share_usage {
+        Some(true) => "on",
+        Some(false) => "off",
+        None => "not asked yet (nothing is sent until you answer in SPECTRE settings)",
+    };
+    let sink = |is_configured: bool| {
+        if is_configured {
+            "configured"
+        } else {
+            "not in this build"
+        }
+    };
+    println!("sharing            {sharing}");
+    println!("install id         {}", status.install_id);
+    println!("PostHog            {}", sink(status.has_posthog));
+    println!("evaluation system  {}", sink(status.has_eval));
+    println!(
+        "waiting to send    {} events, {} traces",
+        status.queued.posthog, status.queued.eval
     );
 }
 
@@ -422,6 +458,9 @@ async fn main() -> Result<()> {
             let table = identify::table(&kb.store, identification)?;
             println!("{} entries", table.len());
         }
+        Command::Telemetry {
+            command: TelemetryCommand::Status,
+        } => print_telemetry_status(&telemetry::status(&settings)?),
         Command::Reindex => {
             let kb = open_kb(&settings, &profile)?;
             let total = kb

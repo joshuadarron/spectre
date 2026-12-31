@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, bail, Result};
 use spectre_core::answer::Answer;
 use spectre_core::settings::RecordingMode;
+use spectre_core::telemetry;
 use spectre_core::trace::{self, Heard, Trace};
 use tauri::{AppHandle, Manager};
 
@@ -304,12 +305,14 @@ async fn process(app: &AppHandle, recorder: Recorder, id: u64) -> Result<bool> {
     // A recording that never becomes a question is traced too: "why did
     // nothing happen" is the question most worth being able to answer.
     let dropped = |heard: &Heard, why: &str| {
+        let mut record = Trace::start(&state.profile.id, "", Some(heard.clone()));
+        record.route = "dropped".to_string();
+        record.error = Some(why.to_string());
         if settings.trace_enabled {
-            let mut record = Trace::start(&state.profile.id, "", Some(heard.clone()));
-            record.route = "dropped".to_string();
-            record.error = Some(why.to_string());
             let _ = trace::write(&record);
         }
+        // Shared like any other trace when the player has agreed to that.
+        telemetry::trace(&record, || state.answerer().kb.store.version().ok());
     };
     if duration < MIN_RECORDING {
         let hint = match settings.recording_mode {

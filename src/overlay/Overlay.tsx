@@ -364,6 +364,18 @@ export function Overlay() {
     return () => clearTimeout(timer);
   }, [state.visible, state.pinned, busy, lingerMs, state.messages, state.notices]);
 
+  // Bringing the chat log up by hand is worth knowing about: it says the
+  // player wanted an answer back after it had gone.
+  useEffect(() => {
+    if (!state.pinned) {
+      return;
+    }
+    // Reporting is best effort; a failure here is nothing to show the player.
+    api.chatLogOpened().catch(() => {
+      return;
+    });
+  }, [state.pinned]);
+
   const kept = remembered(state);
   const inBubble = state.messages.some((message) => message.status === "listening" || message.status === "streaming");
   // Until the config arrives the window is in the theme it last showed.

@@ -3,8 +3,11 @@
 //!
 //! One JSON object per question, one line each, in a file per day under the
 //! data folder's `traces` directory. It holds what the player said (as
-//! text, never audio), so it stays on this computer, can be switched off,
-//! and old days are deleted.
+//! text, never audio), can be switched off, and old days are deleted.
+//!
+//! The copy kept here never leaves the computer. When the player has agreed
+//! to sharing, the same record is also handed to `telemetry`, which sends
+//! it for evaluation.
 
 use std::io::Write;
 use std::path::PathBuf;

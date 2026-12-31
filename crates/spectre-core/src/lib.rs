@@ -14,6 +14,8 @@
 //! - [`answer`]: question in, grounded answer with citations out
 //! - [`trace`]: a record of how each question was handled
 //! - [`setup`]: first-run model downloads
+//! - [`telemetry`]: usage events and traces shared with the developer, once
+//!   the player has agreed to it
 
 pub mod answer;
 pub mod autostart;
@@ -27,6 +29,7 @@ pub mod process;
 pub mod progress;
 pub mod settings;
 pub mod setup;
+pub mod telemetry;
 pub mod trace;
 
 pub use anyhow::{Error, Result};

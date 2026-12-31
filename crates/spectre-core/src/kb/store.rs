@@ -13,6 +13,7 @@ use std::sync::Mutex;
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 
 use super::chunk::Chunk;
 use super::{Document, Fact};
@@ -307,6 +308,28 @@ impl Store {
         let removed = delete_source(&tx, id)?;
         tx.commit()?;
         Ok(removed)
+    }
+
+    /// A short identifier for what the knowledge base holds: it changes
+    /// whenever a source is added, removed or its content changes, and is
+    /// the same for the same content on any computer.
+    pub fn version(&self) -> Result<String> {
+        let conn = self.conn();
+        let mut statement = conn.prepare("SELECT uri, content_hash FROM sources ORDER BY uri")?;
+        let mut rows = statement.query([])?;
+        let mut hasher = Sha256::new();
+        while let Some(row) = rows.next()? {
+            hasher.update(row.get::<_, String>(0)?.as_bytes());
+            hasher.update([0]);
+            hasher.update(row.get::<_, String>(1)?.as_bytes());
+            hasher.update([0]);
+        }
+        Ok(hasher
+            .finalize()
+            .iter()
+            .take(6)
+            .map(|byte| format!("{byte:02x}"))
+            .collect())
     }
 
     pub fn stats(&self) -> Result<Stats> {

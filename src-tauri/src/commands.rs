@@ -1,13 +1,18 @@
 //! Commands the windows can call. Errors cross to the frontend as strings.
 
+use std::future::Future;
+use std::time::Instant;
+
 use serde::Serialize;
+use serde_json::json;
 use spectre_core::answer::Answer;
 use spectre_core::game::Category;
 use spectre_core::ingest::{self, AddOptions, SyncReport};
 use spectre_core::kb::store::{SourceRow, Stats};
-use spectre_core::kb::Ingested;
+use spectre_core::kb::{Document, Ingested};
 use spectre_core::process::ProcessWatcher;
 use spectre_core::settings::Settings;
+use spectre_core::telemetry::{self, posthog};
 use spectre_core::{autostart, setup};
 use tauri::{AppHandle, Emitter, State};
 
@@ -101,11 +106,17 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 pub fn save_settings(
     app: AppHandle,
     state: State<'_, AppState>,
-    settings: Settings,
+    mut settings: Settings,
 ) -> CommandResult<()> {
     if settings.hotkey.trim().is_empty() {
         return Err("the talk hotkey cannot be empty".into());
     }
+    let previous = state.settings();
+    // The answer to the sharing question is changed only by `set_sharing`,
+    // so a settings form that was loaded before it was answered cannot
+    // undo it.
+    settings.share_usage = previous.share_usage;
+    let changed = previous.changed_keys(&settings);
     let assistant = state.mode() == Mode::Assistant;
     if assistant {
         if let Err(err) = hotkey::register(&app, &settings) {
@@ -122,6 +133,11 @@ pub fn save_settings(
         overlay::layout(&app, scale).map_err(text)?;
     }
     overlay::send(&app, OverlayEvent::Reconfigure);
+    if !changed.is_empty() {
+        // Which settings, never what they were set to: some hold device
+        // names and addresses.
+        telemetry::event("settings_changed", json!({ "keys": changed }));
+    }
     Ok(())
 }
 
@@ -137,26 +153,74 @@ pub async fn setup_status(state: State<'_, AppState>) -> CommandResult<setup::St
 pub async fn run_setup(app: AppHandle, state: State<'_, AppState>) -> CommandResult<SyncReport> {
     let settings = state.settings();
     let answerer = state.answerer();
-    setup::ensure_ollama_installed(progress(&app))
-        .await
-        .map_err(text)?;
-    let started = setup::ensure_ollama_running(answerer.ollama())
-        .await
-        .map_err(text)?;
-    if let Some(child) = started {
+    let started = Instant::now();
+    setup_step(
+        "ollama_install",
+        setup::ensure_ollama_installed(progress(&app)),
+    )
+    .await?;
+    let child = setup_step(
+        "ollama_start",
+        setup::ensure_ollama_running(answerer.ollama()),
+    )
+    .await?;
+    if let Some(child) = child {
         *state.ollama_child.lock().unwrap_or_else(|p| p.into_inner()) = Some(child);
     }
-    setup::ensure_ollama_models(&settings, progress(&app))
-        .await
-        .map_err(text)?;
-    setup::ensure_whisper_model(&settings, progress(&app))
-        .await
-        .map_err(text)?;
-    let report = ingest::sync_defaults(&answerer.kb, &answerer.profile, progress(&app))
-        .await
-        .map_err(text)?;
+    setup_step(
+        "ollama_models",
+        setup::ensure_ollama_models(&settings, progress(&app)),
+    )
+    .await?;
+    setup_step(
+        "speech_model",
+        setup::ensure_whisper_model(&settings, progress(&app)),
+    )
+    .await?;
+    let report = setup_step(
+        "knowledge_base",
+        ingest::sync_defaults(&answerer.kb, &answerer.profile, progress(&app)),
+    )
+    .await?;
     finish_first_setup(&settings).await;
+    telemetry::event(
+        "setup_finished",
+        json!({
+            "ms": started.elapsed().as_millis() as u64,
+            "sources_added": report.added,
+            "sources_updated": report.updated,
+            "sources_failed": report.failed.len(),
+        }),
+    );
     Ok(report)
+}
+
+/// Runs one step of setup and reports how long it took and whether it
+/// worked. A step that fails ends setup, so there is no `setup_finished`
+/// after it.
+async fn setup_step<T>(
+    step: &'static str,
+    work: impl Future<Output = anyhow::Result<T>>,
+) -> CommandResult<T> {
+    let started = Instant::now();
+    let result = work.await;
+    let ms = started.elapsed().as_millis() as u64;
+    match &result {
+        Ok(_) => telemetry::event(
+            "setup_step",
+            json!({ "step": step, "status": "ok", "ms": ms }),
+        ),
+        Err(err) => telemetry::event(
+            "setup_step",
+            json!({
+                "step": step,
+                "status": "failed",
+                "ms": ms,
+                "error_kind": posthog::error_kind(&format!("{err:#}")),
+            }),
+        ),
+    }
+    result.map_err(text)
 }
 
 /// Once, when setup first leaves everything ready: start with the game from
@@ -214,11 +278,33 @@ pub async fn add_source(
     let (document, outcome) = ingest::add(&answerer.kb, &answerer.profile, target.trim(), &options)
         .await
         .map_err(text)?;
+    report_source_added(&document, &outcome);
     Ok(Added {
         title: document.title,
         kind: document.kind,
         outcome,
     })
+}
+
+/// Reports that a source was added: what kind of thing it is and how far
+/// it is trusted. Not its address, file name or title, which are the
+/// player's own business.
+fn report_source_added(document: &Document, outcome: &Ingested) {
+    let outcome = match outcome {
+        Ingested::Added { .. } => "added",
+        Ingested::Updated { .. } => "updated",
+        Ingested::Unchanged => "unchanged",
+        Ingested::Duplicate { .. } => "duplicate",
+        Ingested::Empty => "empty",
+    };
+    telemetry::event(
+        "source_added",
+        json!({
+            "kind": document.kind,
+            "authority": document.authority,
+            "outcome": outcome,
+        }),
+    );
 }
 
 #[tauri::command]
@@ -231,6 +317,7 @@ pub async fn add_note(
     let (document, outcome) = ingest::add_note(&answerer.kb, &answerer.profile, &note, &options)
         .await
         .map_err(text)?;
+    report_source_added(&document, &outcome);
     Ok(Added {
         title: document.title,
         kind: document.kind,
@@ -319,4 +406,71 @@ pub fn set_autostart(enabled: bool) -> CommandResult<()> {
         ProcessWatcher::new().kill_by_name("spectre-watcher.exe");
     }
     Ok(())
+}
+
+/// What the Privacy section of the settings window shows.
+#[derive(Serialize)]
+pub struct PrivacyInfo {
+    /// The player's answer to the sharing question; `None` until asked.
+    share_usage: Option<bool>,
+    /// The random id this install is known by. Empty if it cannot be read.
+    install_id: String,
+    /// False in a build that was given no keys, which sends nothing
+    /// whatever the answer.
+    can_send: bool,
+}
+
+#[tauri::command]
+pub fn privacy_info(state: State<'_, AppState>) -> PrivacyInfo {
+    let status = telemetry::current_status();
+    let install_id = match &status {
+        Some(status) => status.install_id.clone(),
+        None => telemetry::install::install_id().unwrap_or_default(),
+    };
+    PrivacyInfo {
+        share_usage: state.settings().share_usage,
+        install_id,
+        can_send: status.is_some_and(|status| status.has_posthog || status.has_eval),
+    }
+}
+
+/// Records the player's answer to the sharing question. It takes effect at
+/// once: a "no" stops sending and discards whatever was waiting to go.
+#[tauri::command]
+pub fn set_sharing(state: State<'_, AppState>, share: bool) -> CommandResult<Settings> {
+    let previous = state.settings().share_usage;
+    let settings = state.set_sharing(share).map_err(text)?;
+    if share && previous != Some(true) {
+        // Only a "yes" can be reported: after a "no" nothing is sent, the
+        // news of the "no" included.
+        telemetry::event(
+            "consent_changed",
+            json!({ "share_usage": true, "was_asked_before": previous.is_some() }),
+        );
+    }
+    Ok(settings)
+}
+
+/// Opens the privacy policy in the player's browser. The address is fixed
+/// here, so the window cannot ask for anything else to be opened.
+#[tauri::command]
+pub fn open_privacy_policy() -> CommandResult<()> {
+    let opener = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(opener)
+        .arg(telemetry::PRIVACY_URL)
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| format!("could not open {}: {err}", telemetry::PRIVACY_URL))
+}
+
+/// The overlay calls this when the player brings the chat log up by hand.
+#[tauri::command]
+pub fn chat_log_opened() {
+    telemetry::event("chat_log_opened", json!({}));
 }

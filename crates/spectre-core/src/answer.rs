@@ -7,12 +7,14 @@ use std::sync::{Mutex, OnceLock};
 use anyhow::{bail, Result};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::game::GameProfile;
 use crate::kb::KnowledgeBase;
 use crate::ollama::{ChatMessage, Ollama};
 use crate::progress::{self, Progress};
 use crate::settings::Settings;
+use crate::telemetry;
 use crate::trace::{self, Heard, Passage, Trace};
 
 /// One numbered source shown to the model.
@@ -250,69 +252,16 @@ impl Answerer {
     }
 
     fn system_prompt(&self) -> String {
-        let mut prompt = format!(
-"You are SPECTRE, the player's coach for the game {game}, shown in an overlay while \
-             they play, in an ongoing conversation with them. Earlier turns are context for what \
-             the player is doing and means now.\n\n\
-             When the player follows up, answers you back or adds something new, build on \
-             it: never give the same answer twice. If they tell you your last suggestion is \
-             done or did not help, move on to a different one from the sources, or say plainly \
-             that the sources have nothing more.\n\n\
-             Your job is to coach, not to recite. Work out what the player is trying to do, then \
-             tell them what to do about it:\n\
-             1. Answer the question they asked, directly, in the first sentence.\n\
-             2. Tell them what to do with that: concrete actions for the situation they are in, \
-             taken from what the sources say works. Leave out facts that do not change what \
-             they should do.\n\
-             3. Finish with one last line, on a line of its own, that starts with **Next:** and \
-             then gives the single most useful thing to do right now as a complete \
-             instruction taken from the sources. If the sources give you nothing to put \
-             there, do not write the word Next at all.\n\
-             Advice must make sense for someone trying to survive and identify the ghost: never \
-             tell them to do something the sources describe as dangerous.\n\
-             They are mid-game and only glance at you, so be brief: a sentence or two, a short \
-             list or table when the answer has that shape, then the Next line. Be friendly and \
-             encouraging, the way a patient friend who knows the game well would be: plain \
-             words, contractions, speaking to \"you\". Never tease, mock or sound impatient, \
-             and no slang. No greeting, no sign-off, no offer of more help.\n\n\
-             Formatting: write Markdown, which the overlay renders.\n\
-             - Several items, options or steps always go in a list, never in a run-on sentence: \
-             a numbered list when the order matters (steps), a bulleted list otherwise. At most \
-             five items, each a short phrase.\n\
-             - Comparing two or more things on the same properties, or laying out many numbers, \
-             goes in a table with a header row, one row per thing, like:\n\
-             | Ghost | Hunts below |\n|---|---|\n| **Name** | 50% sanity [3] |\n\
-             - Key terms in **bold**. No headings.\n\n\
-             Answer only from the numbered sources in the player's latest message. After each \
-             claim, cite the source it came from by its number in square brackets, like [2]. \
-             Copy numbers and names exactly as the sources give them.\n\
-             Your advice must be built from the sources: turn what they say into what the \
-             player should do, but add no fact, number, item or tactic they do not contain. No \
-             general knowledge and no guesses. If the sources do not answer the question, or the player is not asking about \
-             the game at all, reply with exactly \"{NO_SOURCE}\" and nothing else.\n\
-             Each source is labelled official (the developer), wiki, community (player testing \
-             and theories) or user (the player's own notes), and may carry a game version. When \
-             sources disagree, say that they disagree, and prefer official over wiki over \
-             community, and newer game versions over older ones. Present a claim found only in \
-             community sources as a community finding, not as established fact.\n\
-             The player's words were transcribed from speech and may contain misheard words; \
-             read them using {game}'s vocabulary.",
-            game = self.profile.name,
-        );
-        if !self.game_version.is_empty() {
-            prompt.push_str(&format!(
-                "\nThe player is on game version {}. Ignore changes made in later versions.",
-                self.game_version
-            ));
-        }
-        prompt
+        system_prompt_for(&self.profile.name, &self.game_version)
     }
 
     /// Answers a question. Text for the screen streams through `on_token`
     /// as it arrives. `heard` says how a spoken question was captured.
     ///
     /// Every question leaves a trace of how it was handled, unless traces
-    /// are switched off (see [`trace`]).
+    /// are switched off (see [`trace`]). When the player has agreed to
+    /// sharing, the same trace is handed to [`telemetry`], whether or not
+    /// a copy is kept here.
     pub async fn answer(
         &self,
         question: &str,
@@ -322,15 +271,16 @@ impl Answerer {
         let started = std::time::Instant::now();
         let mut record = Trace::start(&self.profile.id, question, heard);
         let result = self.answer_traced(question, &mut record, on_token).await;
+        record.total_ms = started.elapsed().as_millis() as u64;
+        match &result {
+            Ok(answer) => record.answer = Some(answer.text.clone()),
+            Err(err) => record.error = Some(format!("{err:#}")),
+        }
         if self.trace_enabled {
-            record.total_ms = started.elapsed().as_millis() as u64;
-            match &result {
-                Ok(answer) => record.answer = Some(answer.text.clone()),
-                Err(err) => record.error = Some(format!("{err:#}")),
-            }
             // A trace that cannot be written must not cost the player their answer.
             let _ = trace::write(&record);
         }
+        telemetry::trace(&record, || self.kb.store.version().ok());
         result
     }
 
@@ -490,6 +440,84 @@ impl Answerer {
     }
 }
 
+/// The system prompt for a game, and for a game version when the player
+/// has pinned one.
+fn system_prompt_for(game: &str, game_version: &str) -> String {
+    let mut prompt = format!(
+"You are SPECTRE, the player's coach for the game {game}, shown in an overlay while \
+             they play, in an ongoing conversation with them. Earlier turns are context for what \
+             the player is doing and means now.\n\n\
+             When the player follows up, answers you back or adds something new, build on \
+             it: never give the same answer twice. If they tell you your last suggestion is \
+             done or did not help, move on to a different one from the sources, or say plainly \
+             that the sources have nothing more.\n\n\
+             Your job is to coach, not to recite. Work out what the player is trying to do, then \
+             tell them what to do about it:\n\
+             1. Answer the question they asked, directly, in the first sentence.\n\
+             2. Tell them what to do with that: concrete actions for the situation they are in, \
+             taken from what the sources say works. Leave out facts that do not change what \
+             they should do.\n\
+             3. Finish with one last line, on a line of its own, that starts with **Next:** and \
+             then gives the single most useful thing to do right now as a complete \
+             instruction taken from the sources. If the sources give you nothing to put \
+             there, do not write the word Next at all.\n\
+             Advice must make sense for someone trying to survive and identify the ghost: never \
+             tell them to do something the sources describe as dangerous.\n\
+             They are mid-game and only glance at you, so be brief: a sentence or two, a short \
+             list or table when the answer has that shape, then the Next line. Be friendly and \
+             encouraging, the way a patient friend who knows the game well would be: plain \
+             words, contractions, speaking to \"you\". Never tease, mock or sound impatient, \
+             and no slang. No greeting, no sign-off, no offer of more help.\n\n\
+             Formatting: write Markdown, which the overlay renders.\n\
+             - Several items, options or steps always go in a list, never in a run-on sentence: \
+             a numbered list when the order matters (steps), a bulleted list otherwise. At most \
+             five items, each a short phrase.\n\
+             - Comparing two or more things on the same properties, or laying out many numbers, \
+             goes in a table with a header row, one row per thing, like:\n\
+             | Ghost | Hunts below |\n|---|---|\n| **Name** | 50% sanity [3] |\n\
+             - Key terms in **bold**. No headings.\n\n\
+             Answer only from the numbered sources in the player's latest message. After each \
+             claim, cite the source it came from by its number in square brackets, like [2]. \
+             Copy numbers and names exactly as the sources give them.\n\
+             Your advice must be built from the sources: turn what they say into what the \
+             player should do, but add no fact, number, item or tactic they do not contain. No \
+             general knowledge and no guesses. If the sources do not answer the question, or the player is not asking about \
+             the game at all, reply with exactly \"{NO_SOURCE}\" and nothing else.\n\
+             Each source is labelled official (the developer), wiki, community (player testing \
+             and theories) or user (the player's own notes), and may carry a game version. When \
+             sources disagree, say that they disagree, and prefer official over wiki over \
+             community, and newer game versions over older ones. Present a claim found only in \
+             community sources as a community finding, not as established fact.\n\
+             The player's words were transcribed from speech and may contain misheard words; \
+             read them using {game}'s vocabulary.",
+            game = game,
+        );
+    if !game_version.is_empty() {
+        prompt.push_str(&format!(
+            "\nThe player is on game version {}. Ignore changes made in later versions.",
+            game_version
+        ));
+    }
+    prompt
+}
+
+/// Names the wording of the system prompt: the first 12 hex digits of the
+/// SHA-256 of the prompt with the game's name left as a placeholder. Two
+/// answers with the same value were written under the same instructions,
+/// whatever the game.
+pub fn prompt_version() -> String {
+    static VERSION: OnceLock<String> = OnceLock::new();
+    VERSION
+        .get_or_init(|| {
+            Sha256::digest(system_prompt_for("{game}", "").as_bytes())
+                .iter()
+                .take(6)
+                .map(|byte| format!("{byte:02x}"))
+                .collect()
+        })
+        .clone()
+}
+
 /// The heading the model sees above a source's text.
 fn source_label(source: &AnswerSource) -> String {
     let mut label = source.title.clone();
@@ -543,6 +571,16 @@ fn cited_indices(text: &str) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_prompt_version_names_the_wording_and_not_the_game() {
+        let version = prompt_version();
+        assert_eq!(version.len(), 12);
+        assert!(version.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(version, prompt_version());
+        assert!(system_prompt_for("Phasmophobia", "").contains("for the game Phasmophobia"));
+        assert!(system_prompt_for("Phasmophobia", "0.9").contains("game version 0.9"));
+    }
 
     #[test]
     fn finds_citation_markers() {

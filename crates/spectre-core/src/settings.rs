@@ -75,6 +75,11 @@ pub struct Settings {
     /// The game version you are playing, when you want answers pinned to it.
     /// Empty means "latest known".
     pub game_version: String,
+    /// Whether usage and each question's trace are shared with the
+    /// developer. `None` until the player has been asked, which is also
+    /// what a settings file from before the question existed loads as:
+    /// nothing is sent until this is `Some(true)`.
+    pub share_usage: Option<bool>,
 }
 
 impl Default for Settings {
@@ -102,6 +107,7 @@ impl Default for Settings {
             trace_enabled: true,
             trace_days: 7,
             game_version: String::new(),
+            share_usage: None,
         }
     }
 }
@@ -126,7 +132,46 @@ impl Settings {
         std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
     }
 
+    /// The names of the settings that differ between `self` and `other`,
+    /// for reporting that a setting changed without reporting its value.
+    pub fn changed_keys(&self, other: &Settings) -> Vec<String> {
+        let (Ok(serde_json::Value::Object(mine)), Ok(serde_json::Value::Object(theirs))) =
+            (serde_json::to_value(self), serde_json::to_value(other))
+        else {
+            return Vec::new();
+        };
+        mine.iter()
+            .filter(|(key, value)| theirs.get(*key) != Some(value))
+            .map(|(key, _)| key.clone())
+            .collect()
+    }
+
     pub fn whisper_model_path(&self) -> Result<std::path::PathBuf> {
         Ok(paths::models_dir()?.join(format!("ggml-{}.bin", self.whisper_model)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_settings_file_from_before_the_sharing_question_has_no_answer() {
+        let old: Settings =
+            serde_json::from_str(r#"{"game":"phasmophobia","hotkey":"F8"}"#).unwrap();
+        assert_eq!(old.hotkey, "F8");
+        assert_eq!(old.share_usage, None);
+    }
+
+    #[test]
+    fn names_the_settings_that_changed() {
+        let before = Settings::default();
+        let after = Settings {
+            hotkey: "F8".into(),
+            share_usage: Some(true),
+            ..Settings::default()
+        };
+        assert_eq!(before.changed_keys(&after), vec!["hotkey", "share_usage"]);
+        assert!(before.changed_keys(&before).is_empty());
     }
 }
