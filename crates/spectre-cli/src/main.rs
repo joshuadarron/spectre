@@ -401,7 +401,7 @@ async fn main() -> Result<()> {
             if let Some(model) = model {
                 settings.chat_model = model;
             }
-            let answerer = Answerer::new(&settings, profile)?;
+            let answerer = Answerer::new(&settings, profile)?.without_saved_progress();
             let several = questions.len() > 1;
             for question in questions {
                 if several {

@@ -202,18 +202,21 @@ fn transcribe_live(app: AppHandle, generation: u64) {
                     let head = &samples[settled_to..settled_to + cut];
                     if audio::rms(head) >= SILENT_RMS {
                         if let Ok(text) = hear(head) {
-                            settled = join_words(&settled, &text);
+                            settled = join_words(&settled, &without_loops(&text));
                         }
                     }
                     settled_to += cut;
                 }
             }
+            // Only up to the last sound: given a silent tail, whisper fills
+            // it with words nobody said.
             let window = &samples[settled_to..];
+            let window = &window[..spoken_end(window)];
             let long_enough =
                 window.len() as u64 * 1000 >= LIVE_MIN.as_millis() as u64 * WHISPER_RATE as u64;
             let text = if long_enough && audio::rms(window) >= SILENT_RMS {
                 let Ok(text) = hear(window) else { continue };
-                join_words(&settled, &text)
+                join_words(&settled, &without_loops(&text))
             } else if settled.is_empty() {
                 continue;
             } else {
@@ -239,6 +242,64 @@ fn transcribe_live(app: AppHandle, generation: u64) {
             }
         }
     });
+}
+
+/// How much of the audio to listen to: up to a little after the last
+/// stretch loud enough to be speech. All of it when it ends in speech.
+fn spoken_end(window: &[f32]) -> usize {
+    const TAIL: usize = WHISPER_RATE as usize * 3 / 10;
+    let mut end = window.len();
+    while end >= CUT_BLOCK && audio::rms(&window[end - CUT_BLOCK..end]) < SILENT_RMS {
+        end -= CUT_BLOCK;
+    }
+    if end < CUT_BLOCK {
+        return 0;
+    }
+    (end + TAIL).min(window.len())
+}
+
+/// Cuts a quick pass off where it starts repeating itself.
+///
+/// Rushed through a shortened window, whisper sometimes loops: the sentence
+/// again and again, or one stray word until it runs out of room. Nobody
+/// asks a coach the same sentence twice running, so a sentence repeated is
+/// kept once, and a word or two repeated over and over are dropped whole.
+fn without_loops(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let same = |a: &str, b: &str| {
+        let bare = |word: &str| {
+            word.trim_matches(|c: char| !c.is_alphanumeric())
+                .to_lowercase()
+        };
+        bare(a) == bare(b)
+    };
+    for start in 0..words.len() {
+        // (length of the repeated run, times it must appear to count)
+        for (length, needed) in [
+            (1, 4),
+            (2, 3),
+            (3, 2),
+            (4, 2),
+            (5, 2),
+            (6, 2),
+            (7, 2),
+            (8, 2),
+        ] {
+            let repeats = (1..)
+                .take_while(|turn| {
+                    let from = start + turn * length;
+                    from + length <= words.len()
+                        && (0..length).all(|at| same(words[start + at], words[from + at]))
+                })
+                .count()
+                + 1;
+            if repeats >= needed {
+                let keep = if length >= 3 { start + length } else { start };
+                return words[..keep].join(" ");
+            }
+        }
+    }
+    text.to_string()
 }
 
 fn join_words(before: &str, after: &str) -> String {
@@ -487,6 +548,42 @@ pub fn abort_recording(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_looping_quick_pass_is_cut_where_it_starts_repeating() {
+        assert_eq!(
+            without_loops(
+                "I have ultraviolet rays. I have ultraviolet rays. I have ultraviolet rays. I have"
+            ),
+            "I have ultraviolet rays."
+        );
+        assert_eq!(
+            without_loops(
+                "I have ultraviolet rays and freezing temps. water water water water water"
+            ),
+            "I have ultraviolet rays and freezing temps."
+        );
+        let plain = "I found the ghost room, how do I tell what ghost it is?";
+        assert_eq!(without_loops(plain), plain);
+        assert_eq!(
+            without_loops("no no, it is the other one"),
+            "no no, it is the other one"
+        );
+    }
+
+    #[test]
+    fn listens_only_up_to_the_last_sound() {
+        let second = WHISPER_RATE as usize;
+        let mut window = vec![0.2_f32; 4 * second];
+        window[2 * second..].fill(0.0);
+        let end = spoken_end(&window);
+        assert!(
+            (2 * second..=2 * second + second / 2).contains(&end),
+            "ended at {end}"
+        );
+        assert_eq!(spoken_end(&vec![0.2_f32; second]), second);
+        assert_eq!(spoken_end(&vec![0.0_f32; second]), 0);
+    }
 
     #[test]
     fn splits_audio_at_its_quietest_stretch() {

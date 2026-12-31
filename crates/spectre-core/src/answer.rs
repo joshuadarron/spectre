@@ -88,6 +88,8 @@ pub struct Answerer {
     trace_enabled: bool,
     /// What the player has got done so far this investigation.
     progress: Mutex<Progress>,
+    /// Whether progress is written to disk for the next session.
+    keep_progress: bool,
 }
 
 /// Tidies the model's rewritten search. Anything that does not look like
@@ -123,7 +125,31 @@ impl Answerer {
             remembered_turns: settings.max_messages.max(1),
             trace_enabled: settings.trace_enabled,
             progress: Mutex::new(Progress::load(&profile_id)),
+            keep_progress: true,
         })
+    }
+
+    /// Takes over the conversation memory of the answerer this one replaces.
+    pub fn continuing(self, earlier: &Answerer) -> Self {
+        let noted = earlier
+            .progress
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        *self
+            .progress
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = noted;
+        self
+    }
+
+    /// For trying questions out away from the game: starts with nothing
+    /// noted and writes nothing down, so a test never ends up in what the
+    /// player's own coach remembers.
+    pub fn without_saved_progress(mut self) -> Self {
+        self.progress = Mutex::new(Progress::default());
+        self.keep_progress = false;
+        self
     }
 
     fn history(&self) -> std::sync::MutexGuard<'_, VecDeque<Turn>> {
@@ -303,8 +329,10 @@ impl Answerer {
                 record.progress_before = Some(noted.clone());
                 let brief =
                     progress::respond(&self.kb.store, identification, question, &mut noted)?;
-                // Losing the notes to a full disk is not worth failing the answer for.
-                let _ = noted.save(&self.profile.id);
+                if self.keep_progress {
+                    // Losing the notes to a full disk is not worth failing the answer for.
+                    let _ = noted.save(&self.profile.id);
+                }
                 record.progress_after = Some(noted.clone());
                 brief
             };
@@ -376,9 +404,16 @@ impl Answerer {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .clone();
-            if let Some(so_far) = progress::summary(&self.kb.store, identification, &noted)? {
+            // What was noted in an earlier session is not passed on until the
+            // player has said it still stands: it may be another ghost's.
+            let so_far = if noted.unconfirmed {
+                None
+            } else {
+                progress::summary(&self.kb.store, identification, &noted)?
+            };
+            if let Some(so_far) = so_far {
                 user.push_str(&format!(
-                    "\nThis investigation so far (from the player's own reports; reliable, needs no citation): {so_far}\n"
+                    "\nThis investigation so far (from the player's own reports; reliable, needs no citation; mention it only if the question is about which ghost it is): {so_far}\n"
                 ));
             }
         }
@@ -451,31 +486,25 @@ fn system_prompt_for(game: &str, game_version: &str) -> String {
              it: never give the same answer twice. If they tell you your last suggestion is \
              done or did not help, move on to a different one from the sources, or say plainly \
              that the sources have nothing more.\n\n\
-             Your job is to coach, not to recite. Work out what the player is trying to do, then \
-             tell them what to do about it:\n\
-             1. Answer the question they asked, directly, in the first sentence.\n\
-             2. Tell them what to do with that: concrete actions for the situation they are in, \
-             taken from what the sources say works. Leave out facts that do not change what \
-             they should do.\n\
-             3. Finish with one last line, on a line of its own, that starts with **Next:** and \
-             then gives the single most useful thing to do right now as a complete \
-             instruction taken from the sources. If the sources give you nothing to put \
-             there, do not write the word Next at all.\n\
+             Your job is to coach, not to recite. They are mid-game and only glance at you, \
+             so say as little as possible:\n\
+             - Answer what they asked in the first words. One word or one short sentence is \
+             the ideal answer. Never more than two short sentences, 40 words in all.\n\
+             - Give the one thing to do, not every option. Use a list only when they ask for \
+             steps or options, three items at most, a few words each. Use a table only when \
+             they ask to compare things.\n\
+             - Leave out background, warnings they did not ask about, notes, and anything \
+             that does not change what they do next. Do not repeat their question back or \
+             recap what they already told you.\n\
+             - If there is an obvious next step, make it the answer; do not add a separate \
+             closing line.\n\
              Advice must make sense for someone trying to survive and identify the ghost: never \
              tell them to do something the sources describe as dangerous.\n\
-             They are mid-game and only glance at you, so be brief: a sentence or two, a short \
-             list or table when the answer has that shape, then the Next line. Be friendly and \
-             encouraging, the way a patient friend who knows the game well would be: plain \
+             Be friendly, the way a patient friend who knows the game well would be: plain \
              words, contractions, speaking to \"you\". Never tease, mock or sound impatient, \
              and no slang. No greeting, no sign-off, no offer of more help.\n\n\
-             Formatting: write Markdown, which the overlay renders.\n\
-             - Several items, options or steps always go in a list, never in a run-on sentence: \
-             a numbered list when the order matters (steps), a bulleted list otherwise. At most \
-             five items, each a short phrase.\n\
-             - Comparing two or more things on the same properties, or laying out many numbers, \
-             goes in a table with a header row, one row per thing, like:\n\
-             | Ghost | Hunts below |\n|---|---|\n| **Name** | 50% sanity [3] |\n\
-             - Key terms in **bold**. No headings.\n\n\
+             Formatting: Markdown, which the overlay renders. Key terms in **bold**. No \
+             headings.\n\n\
              Answer only from the numbered sources in the player's latest message. After each \
              claim, cite the source it came from by its number in square brackets, like [2]. \
              Copy numbers and names exactly as the sources give them.\n\

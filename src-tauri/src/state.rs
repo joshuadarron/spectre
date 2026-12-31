@@ -115,7 +115,10 @@ impl AppState {
         if settings.game != self.profile.id {
             bail!("changing the game takes effect the next time SPECTRE starts");
         }
-        let answerer = Arc::new(Answerer::new(&settings, self.profile.clone())?);
+        // The same play session goes on, so what was noted carries over as
+        // it stands instead of being read back from disk as an old session's.
+        let answerer =
+            Arc::new(Answerer::new(&settings, self.profile.clone())?.continuing(&self.answerer()));
         settings.save()?;
         *self
             .answerer

@@ -205,7 +205,7 @@ impl Ollama {
                 // doing so before the player sees a word.
                 "think": false,
                 // Low temperature: answers should restate sources, not improvise.
-                "options": { "temperature": 0.2, "num_ctx": 8192, "num_predict": 400 },
+                "options": { "temperature": 0.2, "num_ctx": 8192, "num_predict": 160 },
                 "keep_alive": "30m",
             }))
             .send()

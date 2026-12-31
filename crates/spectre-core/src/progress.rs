@@ -30,8 +30,8 @@ pub struct Progress {
     pub notes: Vec<String>,
     /// Seconds since the Unix epoch.
     pub updated_at: u64,
-    /// True when this was noted a while ago and the player has not yet
-    /// been asked whether it still stands.
+    /// True when this was noted before this session and the player has not
+    /// yet been asked whether it still stands.
     #[serde(skip)]
     pub unconfirmed: bool,
 }
@@ -65,7 +65,10 @@ impl Progress {
             // are not: by now nobody remembers what they were about.
             progress.notes.clear();
         }
-        progress.unconfirmed = age > CHECK_BACK_AFTER_SECS && !progress.is_empty();
+        // Anything read back from disk was noted before this session began,
+        // however recently, and may be about another ghost: it is checked
+        // with the player before it is relied on.
+        progress.unconfirmed = !progress.is_empty();
         progress
     }
 
@@ -198,6 +201,27 @@ pub fn respond(
         }
     }
 
+    // Evidence left from an earlier session gives way to what the player
+    // reports now: it is far more likely a new ghost than the same one.
+    let mut dropped = String::new();
+    if progress.unconfirmed && said.mentions() > 0 {
+        let old: Vec<&String> = progress
+            .evidence
+            .confirmed
+            .iter()
+            .chain(&progress.evidence.ruled_out)
+            .filter(|known| !said.confirmed.contains(known) && !said.ruled_out.contains(known))
+            .collect();
+        if !old.is_empty() {
+            let old: Vec<&str> = old.into_iter().map(String::as_str).collect();
+            dropped = format!(
+                "Going by what you just said, and leaving out **{}** from before. Tell me if you still have it.\n\n",
+                old.join(", ")
+            );
+        }
+        *progress = Progress::default();
+    }
+
     if said.mentions() == 0 && asks_for_progress(message) && words <= 16 {
         let shown = check_back(identification, progress);
         let Some(mut brief) = identify::checklist(store, identification, &progress.evidence)?
@@ -220,6 +244,7 @@ pub fn respond(
     {
         let shown = check_back(identification, progress);
         brief.lead.insert_str(0, &shown);
+        brief.lead.insert_str(0, &dropped);
         return Ok(Some(brief));
     }
 

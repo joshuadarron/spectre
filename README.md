@@ -153,7 +153,7 @@ pre-release experiment.
 ./target/release/spectre-kb setup
 ```
 
-This downloads the language model (`gemma3:4b`) and embedding model
+This downloads the language model (`qwen3.5:4b`) and embedding model
 (`nomic-embed-text`) through Ollama, downloads the whisper speech model, and
 imports the Phasmophobia wiki and the developer's Steam announcements. It is a
 few gigabytes the first time. `spectre-kb status` shows what is in place.

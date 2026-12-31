@@ -154,7 +154,7 @@ Answers are Markdown and rendered as such.
 
 ## 5. AI Backend
 
-Ollama is the local LLM runtime. Defaults: `gemma3:4b` for chat, `nomic-embed-text` for embeddings. Requests use a low temperature and disable out-loud reasoning so the first words arrive quickly.
+Ollama is the local LLM runtime. Defaults: `qwen3.5:4b` for chat, `nomic-embed-text` for embeddings. Requests use a low temperature and disable out-loud reasoning so the first words arrive quickly.
 
 ### Answer pipeline
 
@@ -204,7 +204,7 @@ Progress is remembered between questions and across a restart, per game.
 
 ### Model choice
 
-`gemma3:4b` is fast (1 to 4 seconds) but weak at multi-turn coaching: it echoes the player's words, drifts from the question and sometimes gets advice backwards. `qwen3.5:9b` coached correctly in the same tests at 3 to 6.5 seconds with the game closed and 7 to 12 seconds with it running, and needs more graphics memory. The chat model is a setting; `spectre-kb ask --model <name>` compares models on the same conversation.
+The default is `qwen3.5:4b` (3.3 GB), chosen as the best-evidenced model under 5 GB; it has not yet been compared with the others in a live game. The earlier default, `gemma3:4b`, is fast (1 to 4 seconds) but weak at multi-turn coaching: it echoes the player's words, drifts from the question and sometimes gets advice backwards. `qwen3.5:9b` coached correctly in the same tests at 3 to 6.5 seconds with the game closed and 7 to 12 seconds with it running, and needs more graphics memory. The chat model is a setting; `spectre-kb ask --model <name>` compares models on the same conversation.
 
 ## 6. Spoken Answers (Removed)
 
@@ -412,7 +412,7 @@ Implemented. Items marked † are covered by automated tests or command-line che
 
 - **Live transcript lag.** On the processor, with a game running, words trail speech by roughly a second. Truly instant text needs the speech model on the graphics card (a Vulkan or CUDA build of whisper.cpp); not yet done.
 - **Slow final transcript.** One recording took 23 seconds to transcribe a minute after the game launched; the cause is not known. The trace now records live-pass timing to help find it.
-- **Default model quality.** `gemma3:4b` is weak at coaching; see section 5.
+- **Default model quality.** `qwen3.5:4b` is untested in a live game; `gemma3:4b` before it was weak at coaching. See section 5.
 - **No interrupting.** A new recording cannot start while an answer is still being written.
 - **Platforms.** Built and run on Windows only. Focus detection is Windows-specific.
 - **Evaluation not deployed.** The pipelines and review app are written but have never run on a RocketRide engine. Version 0.2.0 was built without the evaluation URL and key, so it sends to PostHog only.
