@@ -358,7 +358,7 @@
     <article>
       <p class="eyebrow">Documentation</p>
       <h1>Using <em>SPECTRE</em></h1>
-      <p class="lead">SPECTRE is a voice-activated gaming assistant that runs entirely on your computer. Hold a key, ask a question out loud, and the answer appears in a small overlay in the top-right corner of the screen, written from a local knowledge base and citing its sources. The first supported game is Phasmophobia.</p>
+      <p class="lead">SPECTRE is a voice-activated gaming assistant whose speech recognition, search and language model run on your computer. Hold a key, ask a question out loud, and the answer appears in a small overlay in the top-right corner of the screen, written from a local knowledge base and citing its sources. The first supported game is Phasmophobia. If you agree on first run, it sends your questions, the answers and usage data to help improve the assistant: see <a href="#privacy">Privacy and data</a>.</p>
 
       <section id="overview">
         <h2>Overview</h2>
@@ -379,6 +379,7 @@
           <li>A language model running in <a href="https://ollama.com">Ollama</a> writes the answer from those passages.</li>
           <li>The answer appears in an overlay bubble with its sources.</li>
         </ol>
+        <p>If you agreed to share data, a record of the question is then sent to be evaluated. The audio is not part of it. See <a href="#sharing">What is sent</a>.</p>
       </section>
 
       <section id="install">
@@ -394,7 +395,7 @@
 
         <h3 id="download">Download and run the installer</h3>
         <p>Nothing else needs installing. Download <code>SPECTRE-setup.exe</code> and run it. It installs for your user account only and needs no administrator rights. Leave <b>Run SPECTRE</b> ticked on the last screen.</p>
-        <a class="btn" href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">
+        <a class="btn" data-download data-ph-capture-attribute-download-location="docs" href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
           Download for Windows
         </a>
@@ -413,6 +414,7 @@
             <tr><td>Knowledge base</td><td>The Phasmophobia wiki and the developer's Steam announcements.</td></tr>
           </tbody>
         </table></div>
+        <p>The first-run screen also asks whether SPECTRE may share your questions, the answers and usage data to help improve the assistant. Either answer works, and you can change it in settings later. See <a href="#sharing">What is sent</a>.</p>
         <p>Setup happens once. If it is interrupted, open SPECTRE again and it carries on with whatever is still missing. When it finishes, SPECTRE is set to start with the game: from then on it appears when Phasmophobia starts and leaves when it exits.</p>
       </section>
 
@@ -472,6 +474,7 @@
             <tr><td>AI</td><td>Ollama address, chat model, embedding model, passages per answer, game version.</td></tr>
             <tr><td>Trace</td><td>On or off, days kept, folder location.</td></tr>
             <tr><td>Knowledge</td><td>Add, sync and remove sources.</td></tr>
+            <tr><td>Privacy</td><td>Sharing on or off, and your install id.</td></tr>
           </tbody>
         </table></div>
         <p><b>Start the watcher when I sign in</b> is the setting that makes SPECTRE appear with the game. The installer's first setup switches it on for you. If you built SPECTRE yourself, tick it here.</p>
@@ -622,17 +625,26 @@ aliases = [<span class="s">"ghost orbs"</span>, <span class="s">"ghost orb"</spa
             <tr><td>Linux</td><td><code>~/.local/share/spectre/traces</code></td></tr>
           </tbody>
         </table></div>
-        <p>They hold what you said as text, never audio, and nothing sends them anywhere. The AI tab in settings switches tracing off and sets how many days are kept (seven by default).</p>
+        <p>They hold what you said as text, never audio. If you agreed to share data, the same record of each question is also sent to the evaluation system: see <a href="#sharing">What is sent</a>. The AI tab in settings switches tracing off and sets how many days are kept (seven by default).</p>
       </section>
 
       <section id="privacy">
         <h2>Privacy and data</h2>
         <ul>
           <li>The microphone is opened when you press the talk key and closed when the recording ends. No other code path opens an input device.</li>
-          <li>Audio is transcribed in-process by whisper.cpp and never written to disk.</li>
-          <li>Questions go to Ollama on <code>127.0.0.1</code>. Nothing is sent to a cloud service.</li>
-          <li>The network is used only to download models and to fetch the sources you choose to import.</li>
+          <li>Audio is transcribed in-process by whisper.cpp, never written to disk and never sent anywhere.</li>
+          <li>Speech recognition, search and the language model run on your computer. Questions are answered by Ollama on <code>127.0.0.1</code>, not by a cloud model.</li>
+          <li>The network is used to download models, to fetch the sources you choose to import and, if you agreed, to send the data described below.</li>
         </ul>
+        <h3 id="sharing">What is sent, with your agreement</h3>
+        <p>SPECTRE is an experiment in building a game coaching assistant from real use, so it asks on first run whether it may share data. Nothing below is sent before you agree. If you do, the app sends:</p>
+        <ul>
+          <li><b>The full record of each question:</b> the text of what you said, the search it ran, the passages found, the prompt, the model's answer, timings, token counts and errors.</li>
+          <li><b>Usage events:</b> app start and stop, setup steps, settings changes and sources added.</li>
+          <li><b>Machine details:</b> a random install id, operating system, processor, graphics card, memory, screen and window size, and app version.</li>
+        </ul>
+        <p>Usage events go to PostHog (US cloud). Question records go to an evaluation system hosted on RocketRide, where answers are graded by automated judges and reviewed by the developer. No account, name or email is collected.</p>
+        <p>Switch sharing off in settings at any time. The <a href="privacy.html">privacy page</a> has the details, including how to ask for your data to be deleted.</p>
         <h3 id="data-folder">Where data lives</h3>
         <p>Everything SPECTRE keeps is in <code>%APPDATA%\spectre</code>:</p>
         <div class="table"><table>
@@ -743,6 +755,7 @@ $env:SPECTRE_NO_GAME_CHECK = "1"; pnpm tauri dev   <span class="c"># run the ove
         <li><a class="sub" href="#add-a-game">Add a game</a></li>
         <li><a href="#trace">Trace</a></li>
         <li><a href="#privacy">Privacy and data</a></li>
+        <li><a class="sub" href="#sharing">What is sent, with your agreement</a></li>
         <li><a class="sub" href="#data-folder">Where data lives</a></li>
         <li><a href="#troubleshooting">Troubleshooting</a></li>
         <li><a class="sub" href="#no-overlay">I can't see the overlay</a></li>
@@ -774,6 +787,7 @@ $env:SPECTRE_NO_GAME_CHECK = "1"; pnpm tauri dev   <span class="c"># run the ove
     <p class="foot-note">SPECTRE is an independent project and is not affiliated with Kinetic Games.</p>
     <div class="foot-legal">
       <span>MIT License</span><span aria-hidden="true">·</span><span>Copyright © 2026</span><span aria-hidden="true">·</span>
+      <a href="privacy.html">Privacy</a><span aria-hidden="true">·</span>
       <span>Developed by</span>
       <a class="foot-dev" href="https://joshuadarron.com"><img src="https://github.com/joshuadarron.png?size=52" alt="" width="26" height="26" loading="lazy">joshuadarron.com</a>
     </div>
@@ -852,5 +866,6 @@ $env:SPECTRE_NO_GAME_CHECK = "1"; pnpm tauri dev   <span class="c"># run the ove
   })();
 </script>
 <script src="slime.js" defer></script>
+<script src="analytics.js" defer></script>
 </body>
 </html>

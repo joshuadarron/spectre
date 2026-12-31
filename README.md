@@ -1,9 +1,16 @@
 # SPECTRE
 
-A voice-activated gaming assistant that runs entirely on your computer. Hold a
-key, ask a question out loud, and the answer appears in a small overlay in the
-top-right corner of the screen, written from a local knowledge base and citing
-its sources. The first supported game is Phasmophobia.
+A voice-activated gaming assistant whose speech recognition, search and
+language model run on your computer. Hold a key, ask a question out loud, and
+the answer appears in a small overlay in the top-right corner of the screen,
+written from a local knowledge base and citing its sources. The first supported
+game is Phasmophobia.
+
+SPECTRE is also an experiment in building a game coaching assistant from real
+use. Your voice recordings stay on your computer. If you agree on the first-run
+screen, the app sends your questions, the answers and usage data to help
+improve the assistant, and you can switch that off in settings. No account and
+no subscription. See [Privacy](#privacy).
 
 The full specification is in [SPECTRE_SPEC.md](SPECTRE_SPEC.md).
 
@@ -210,18 +217,43 @@ The files are one JSON object per line, one file per day:
 | macOS   | `~/Library/Application Support/spectre/traces`    |
 | Linux   | `~/.local/share/spectre/traces`                   |
 
-They hold what you said as text, never audio, and nothing sends them
-anywhere. Settings, AI tab, switches tracing off and sets how many days are
-kept (seven by default).
+They hold what you said as text, never audio. If you agreed to share data,
+the same record of each question is also sent to the evaluation system (see
+[Privacy](#privacy)). Settings, AI tab, switches tracing off and sets how many
+days are kept (seven by default).
 
 ## Privacy
 
 - The microphone is opened when you press the talk key and closed when the
   recording ends. No other code path opens an input device.
-- Audio is transcribed in-process by whisper.cpp and never written to disk.
-- Questions go to Ollama on `127.0.0.1`. Nothing is sent to a cloud service.
-- The network is used only to download models and to fetch the sources you
-  choose to import.
+- Audio is transcribed in-process by whisper.cpp, never written to disk and
+  never sent anywhere.
+- Speech recognition, search and the language model run on your computer.
+  Questions are answered by Ollama on `127.0.0.1`, not by a cloud model.
+- The network is used to download models, to fetch the sources you choose to
+  import and, if you agreed, to send the data described below.
+
+### What is sent, with your agreement
+
+SPECTRE asks on first run whether it may share data. Nothing below is sent
+before you agree. If you do, the app sends:
+
+- **The full record of each question:** the text of what you said, the search
+  it ran, the passages found, the prompt, the model's answer, timings, token
+  counts and errors.
+- **Usage events:** app start and stop, setup steps, settings changes and
+  sources added.
+- **Machine details:** a random install id, operating system, processor,
+  graphics card, memory, screen and window size, and app version.
+
+Usage events go to PostHog (US cloud). Question records go to an evaluation
+system hosted on RocketRide, where answers are graded by automated judges and
+reviewed by the developer. No account, name or email is collected.
+
+Switch sharing off in settings at any time. The
+[privacy page](https://joshuadarron.github.io/spectre/privacy.html) has the
+details, including what the website collects and how to ask for your data to
+be deleted.
 
 Data lives in `%APPDATA%\spectre`: `settings.json`, `kb\<game>.sqlite` and
 `models\`.

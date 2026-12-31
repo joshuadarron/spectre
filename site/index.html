@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPECTRE: a voice coach for your game that runs on your PC</title>
-<meta name="description" content="Hold a key, ask out loud, and get a sourced answer in a small overlay. SPECTRE runs entirely on your computer. Free download for Windows.">
+<meta name="description" content="Hold a key, ask out loud, and get a sourced answer in a small overlay. The AI runs on your PC. If you agree, your questions and the answers are sent to help improve it. Free download for Windows.">
 <meta name="theme-color" content="#17171c">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -395,9 +395,9 @@
     <div>
       <p class="eyebrow">Local voice coach for Phasmophobia</p>
       <h1 style="margin-top:16px">Ask out loud. <em>Get the answer without leaving the game.</em></h1>
-      <p class="lead">Hold a key, say what you're stuck on, and SPECTRE answers in a small overlay in the corner of your screen, then tells you what to try next. It runs entirely on your PC: no account, no cloud, no subscription. One installer sets everything up.</p>
+      <p class="lead">Hold a key, say what you're stuck on, and SPECTRE answers in a small overlay in the corner of your screen, then tells you what to try next. The AI runs on your PC and your voice recordings stay there: no account, no subscription. If you agree on first run, your questions, the answers and usage data are sent to help improve the assistant. <a href="privacy.html">See what is sent</a>. One installer sets everything up.</p>
       <div class="cta">
-        <a class="btn primary" data-download href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">
+        <a class="btn primary" data-download data-ph-capture-attribute-download-location="hero" href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
           Download for Windows
         </a>
@@ -446,10 +446,10 @@
     <div class="rows">
       <div class="row">
         <div class="text">
-          <p class="eyebrow">Features · Private</p>
-          <h2>Everything stays on your PC</h2>
-          <p>Speech recognition, search and the language model all run locally. Your voice is never uploaded. The network is used only to download models and the sources you choose.</p>
-          <a class="more" href="docs.html#privacy">How your data is handled</a>
+          <p class="eyebrow">Features · Local AI</p>
+          <h2>The AI runs on your PC</h2>
+          <p>Speech recognition, search and the language model all run locally, and your voice recordings never leave your computer. If you agree, the text of your questions, the answers and usage data are sent to help improve the assistant. You can switch that off in settings.</p>
+          <a class="more" href="privacy.html">What is sent and how to turn it off</a>
         </div>
         <div class="demo">
           <p class="eyebrow">Automatic</p>
@@ -512,7 +512,7 @@
       <ol class="steps">
         <li>
           <h3>Download and run the installer</h3>
-          <p><a data-download href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">SPECTRE-setup.exe</a> installs for your user account only and needs no administrator rights. Leave <b>Run SPECTRE</b> ticked on the last screen.</p>
+          <p><a data-download data-ph-capture-attribute-download-location="install-step" href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">SPECTRE-setup.exe</a> installs for your user account only and needs no administrator rights. Leave <b>Run SPECTRE</b> ticked on the last screen.</p>
           <p class="note">The installer isn't code-signed yet, so Windows may show "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>.</p>
         </li>
         <li>
@@ -529,7 +529,7 @@
         <div class="card">
           <h3>Download</h3>
           <p data-release>Latest release for Windows, 64-bit.</p>
-          <a class="btn primary" data-download href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">Download installer</a>
+          <a class="btn primary" data-download data-ph-capture-attribute-download-location="install-card" href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">Download installer</a>
           <p class="hash" data-hash hidden></p>
           <p style="margin-top:12px;font-size:0.9rem"><a href="https://github.com/joshuadarron/spectre/releases">All releases and checksums</a></p>
         </div>
@@ -567,8 +567,8 @@
       <p>About 6 GB: the language model engine (1.8 GB), the language model (3.3 GB), a small search model, the speech model, and the Phasmophobia wiki and patch notes. It happens once. If it's interrupted, open SPECTRE again and it carries on with whatever is still missing.</p>
     </details>
     <details>
-      <summary>Does anything I say leave my computer?</summary>
-      <p>No. Recording happens only while you hold the talk key, the audio is transcribed on your machine and then discarded, and the language model runs locally. SPECTRE has no account and sends no telemetry.</p>
+      <summary>What does SPECTRE send from my computer?</summary>
+      <p>Never your voice: recording happens only while you hold the talk key, the audio is turned into text on your machine and then discarded, and the language model runs locally. If you agree on the first-run screen, SPECTRE sends the text of each question, the search it ran, the passages it found, the answer and its timings, along with usage events and details of your machine such as its graphics card and screen size. Usage data goes to PostHog and question records to an evaluation system hosted on RocketRide, where answers are graded to improve the assistant. There is no account, and no name or email is collected. You can switch sharing off in settings at any time. <a href="privacy.html">The privacy page</a> lists everything.</p>
     </details>
     <details>
       <summary>Why can't I see the overlay?</summary>
@@ -609,6 +609,7 @@
     <p class="foot-note">SPECTRE is an independent project and is not affiliated with Kinetic Games.</p>
     <div class="foot-legal">
       <span>MIT License</span><span aria-hidden="true">·</span><span>Copyright © 2026</span><span aria-hidden="true">·</span>
+      <a href="privacy.html">Privacy</a><span aria-hidden="true">·</span>
       <span>Developed by</span>
       <a class="foot-dev" href="https://joshuadarron.com"><img src="https://github.com/joshuadarron.png?size=52" alt="" width="26" height="26" loading="lazy">joshuadarron.com</a>
     </div>
@@ -616,6 +617,7 @@
 </footer>
 
 <script src="slime.js" defer></script>
+<script src="analytics.js" defer></script>
 <script>
   // The theme button: flips the theme and remembers the choice.
   document.querySelector("[data-theme-toggle]").addEventListener("click", () => {
