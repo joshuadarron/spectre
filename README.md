@@ -1,4 +1,57 @@
-# SPECTRE
+<div align="center">
+
+<a href="https://joshuadarron.github.io/spectre/">
+  <img src="assets/banner.png" alt="SPECTRE: ask out loud, get the answer without leaving the game" width="100%">
+</a>
+
+<p>
+  <strong>SPECTRE is a voice coach for your game. Hold a key, ask out loud, and a sourced answer appears in a small overlay, written by AI that runs on your own PC.</strong>
+</p>
+
+<p>
+  <a href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe"><img src="https://img.shields.io/badge/Install_for_Windows-b6ff3c?style=for-the-badge&logo=windows11&logoColor=14180a&labelColor=b6ff3c" alt="Install SPECTRE for Windows"></a>&nbsp;
+  <a href="https://joshuadarron.github.io/spectre/"><img src="https://img.shields.io/badge/Landing_page-8b5cf6?style=for-the-badge" alt="SPECTRE landing page"></a>
+</p>
+
+<p>
+  <a href="https://joshuadarron.github.io/spectre/">Home</a> |
+  <a href="https://joshuadarron.github.io/spectre/docs.html">Documentation</a> |
+  <a href="https://github.com/joshuadarron/spectre/releases/latest">Latest release</a> |
+  <a href="https://joshuadarron.github.io/spectre/privacy.html">Privacy</a> |
+  <a href="SPECTRE_SPEC.md">Specification</a>
+</p>
+
+<p>
+  <a href="https://github.com/joshuadarron/spectre/actions/workflows/ci.yml"><img src="https://github.com/joshuadarron/spectre/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/joshuadarron/spectre/releases/latest"><img src="https://img.shields.io/github/v/release/joshuadarron/spectre?label=Release&color=8b5cf6" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-b6ff3c" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Platform-Windows_10_and_11-26262f" alt="Windows 10 and 11">
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Tauri_2-24C8D8?logo=tauri&logoColor=white" alt="Tauri 2">
+  <img src="https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+  <img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" alt="Vite">
+  <img src="https://img.shields.io/badge/Ollama-000000?logo=ollama&logoColor=white" alt="Ollama">
+  <img src="https://img.shields.io/badge/whisper.cpp-412991" alt="whisper.cpp">
+  <img src="https://img.shields.io/badge/SQLite_+_FTS5-003B57?logo=sqlite&logoColor=white" alt="SQLite with FTS5">
+  <img src="https://img.shields.io/badge/PostHog-1D4AFF?logo=posthog&logoColor=white" alt="PostHog">
+  <img src="https://img.shields.io/badge/RocketRide_evals-5f2167" alt="RocketRide evals">
+</p>
+
+<p>
+  <a href="https://joshuadarron.github.io/spectre/"><img src="assets/overlay-dark.png" alt="The SPECTRE overlay in its dark theme: status pill, an answer being written, an answer with sources, an older answer, an error and the listening pill" width="49%"></a>
+  <a href="https://joshuadarron.github.io/spectre/"><img src="assets/overlay-light.png" alt="The same overlay in its light theme" width="49%"></a>
+</p>
+
+<p><em>The overlay as it sits in the corner of the game, in the dark and light themes. Illustration from the landing page.</em></p>
+
+</div>
+
+## What it is
 
 A voice-activated gaming assistant whose speech recognition, search and
 language model run on your computer. Hold a key, ask a question out loud, and
@@ -87,6 +140,12 @@ The `Release` workflow builds the installer on a Windows runner and publishes it
 release with a checksum. The landing page (`site/`, published to GitHub Pages by the
 `Landing page` workflow) links to the latest release, so it needs no change. Running the
 `Release` workflow by hand builds an installer without publishing it.
+
+The build reads its analytics and evaluation keys from repository secrets:
+`SPECTRE_POSTHOG_KEY`, `SPECTRE_EVAL_URL` and `SPECTRE_EVAL_KEY` (optional:
+`SPECTRE_POSTHOG_HOST`, `SPECTRE_EVAL_CONTENT_TYPE`). A build without one of them
+has that service switched off. Versions stay below 1.0 while the project is a
+pre-release experiment.
 
 ## First run
 
@@ -219,8 +278,9 @@ The files are one JSON object per line, one file per day:
 
 They hold what you said as text, never audio. If you agreed to share data,
 the same record of each question is also sent to the evaluation system (see
-[Privacy](#privacy)). Settings, AI tab, switches tracing off and sets how many
-days are kept (seven by default).
+[Privacy](#privacy)). Settings, AI tab, switches local tracing off and sets how many
+days are kept (seven by default). That switch does not stop sharing; the
+sharing switch on the Privacy tab does.
 
 ## Privacy
 
@@ -255,8 +315,10 @@ Switch sharing off in settings at any time. The
 details, including what the website collects and how to ask for your data to
 be deleted.
 
-Data lives in `%APPDATA%\spectre`: `settings.json`, `kb\<game>.sqlite` and
-`models\`.
+Data lives in `%APPDATA%\spectre`: `settings.json`, `kb\<game>.sqlite`,
+`models\`, `install-id` (your random install id) and `outbox.sqlite` (anything
+waiting to be sent). `spectre-kb telemetry status` shows whether sharing is on,
+your install id and how much is queued.
 
 ## Development
 

@@ -6,8 +6,9 @@ Local Gaming AI Assistant — Project Specification
 - **Application ID:** spectre
 - **Initial game integration:** Phasmophobia
 - **AI backend:** Ollama
-- **Architecture:** Local-first desktop application
-- **Status:** Working build; specification revised 2026-12-29 to match it
+- **Architecture:** Desktop application with local AI; usage data and question traces are shared with consent
+- **Version:** 0.2.0
+- **Status:** Working build; specification revised 2026-12-30 to match it
 
 This revision folds in every decision made while building the first version. Where the build differs from the original specification, the build's behaviour is described and the change is listed in section 13.
 
@@ -20,6 +21,10 @@ Its main job is **coaching**: answer the question, then say what to do next. It 
 Its initial purpose is to assist players with Phasmophobia by referencing a locally maintained knowledge base containing wiki pages, YouTube videos and transcripts, documents, guides, patch notes, and community research.
 
 Additional games are supported through game profiles (`games/<id>.toml`), each with its own knowledge base.
+
+### The experiment
+
+SPECTRE is also an experiment: build a video game coaching assistant and improve it from measured, real use, starting on day one. Phasmophobia is the first game because it is an independent game with a small community; the same approach is meant to move to other games. The rule that follows from this is that every interaction is captured from the first release, because data that was never collected cannot be recovered later. Section 16 describes what is collected and where it goes; section 17 describes how answers are graded.
 
 ## 2. Application Lifecycle
 
@@ -56,8 +61,9 @@ A lightweight watcher (`spectre-watcher`) may run independently, started at sign
 - Transparent background outside message bubbles.
 - Always-on-top behavior.
 - Minimal visual footprint.
-- Dark, gaming-oriented aesthetic.
-- Branding: SPECTRE.
+- Dark, gaming-oriented aesthetic by default; a light theme can be chosen in settings. The overlay follows that setting, never the operating system's theme, because it sits on a game and not on a page.
+- Palette: a dark grey field, purple as the supporting colour (bubble borders, list markers, source labels) and lime as the accent (active state, citation numbers, primary buttons). The light theme is eggshell, not white, and uses a deep green wherever lime would be text.
+- Branding: SPECTRE, with the hooded-figure icon in the status pill, the window, the tray and the installer.
 - Size: configurable scale (default 1.0), applied immediately when settings are saved.
 
 ### Exchanges
@@ -251,7 +257,7 @@ SPECTRE must support ingestion of multiple information sources.
 
 ## 8. Trace
 
-Every question leaves a local record of how it was handled, so a bad answer can be explained afterwards.
+Every question leaves a record of how it was handled, so a bad answer can be explained afterwards. The record is written locally and, when the player has agreed to share data, the same record is handed to the evaluation system (section 17).
 
 ### Recorded per question
 
@@ -277,8 +283,9 @@ One JSON object per line, one file per day:
 | macOS | `~/Library/Application Support/spectre/traces` |
 | Linux | `~/.local/share/spectre/traces` |
 
-- Traces hold what the player said as text, never audio, and are never sent anywhere.
-- Tracing can be switched off in settings. Files are deleted after a configurable number of days (default 7).
+- Traces hold what the player said as text, never audio.
+- With sharing on, each trace is also sent to the evaluation system. The local switch below does not stop that; only the sharing switch does.
+- Local tracing can be switched off in settings. Files are deleted after a configurable number of days (default 7).
 - `spectre-kb trace` prints the most recent questions stage by stage; `--prompt` adds the full prompt.
 
 ## 9. Technical Stack
@@ -296,18 +303,23 @@ One JSON object per line, one file per day:
 | LLM runtime | Ollama |
 | Embeddings | Ollama embedding model (`nomic-embed-text`) |
 | Knowledge store | SQLite with stored vectors and FTS5 keyword search |
+| Product analytics | PostHog, US cloud: the batch API from Rust in the app, the browser library on the website |
+| Evaluation | RocketRide: an ingest webhook, one pipeline per eval, managed SQL and vector stores, a review app |
+| Website | Static HTML in `site/`, published to GitHub Pages |
 
-All AI inference and document processing remain local. The network is used only to download models and to fetch knowledge sources the player adds.
+All AI inference and document processing remain local, and audio never leaves the machine. The network is used to download models, to fetch knowledge sources the player adds and, with the player's agreement, to send usage events and question traces.
 
 ## 10. Application Architecture
 
 ### Workspace
 
-- `crates/spectre-core`: settings, paths, knowledge base, ingestion, answer pipeline, identification, progress memory, speech text, setup, trace.
-- `crates/spectre-cli` (`spectre-kb`): setup, status, sync, search, ask, trace, and the evidence table from the command line.
+- `crates/spectre-core`: settings, paths, knowledge base, ingestion, answer pipeline, identification, progress memory, speech text, setup, trace, telemetry.
+- `crates/spectre-cli` (`spectre-kb`): setup, status, sync, search, ask, trace, telemetry status, and the evidence table from the command line.
 - `crates/spectre-watcher`: the lightweight process monitor.
 - `src-tauri` (`spectre`): the desktop application.
 - `src`: the overlay and settings windows.
+- `site`: the landing page, docs page and privacy page.
+- The evaluation pipelines and review app live in a separate, private repository (`spectre-evals`), so the grading rubrics and reference answers are not public and the assistant's code cannot reach them.
 
 ### Core modules
 
@@ -322,12 +334,13 @@ All AI inference and document processing remain local. The network is used only 
 - **Progress Manager:** Remembers the investigation.
 - **Trace:** Records how each question was handled.
 - **Settings Manager:** Stores application preferences.
+- **Telemetry:** Gated on consent. Queues usage events and trace envelopes on disk and sends them in the background; a failure never reaches the player or slows an answer.
 
 Modules should remain independent and communicate through well-defined interfaces.
 
 ### Data folder
 
-Everything SPECTRE keeps lives in one per-user folder (`%APPDATA%\spectre` on Windows): `settings.json`, `kb/`, `models/`, `progress/`, `traces/`.
+Everything SPECTRE keeps lives in one per-user folder (`%APPDATA%\spectre` on Windows): `settings.json`, `kb/`, `models/`, `progress/`, `traces/`, `install-id` (the random install id, kept apart from settings) and `outbox.sqlite` (events and traces waiting to be sent).
 
 ## 11. Settings
 
@@ -338,6 +351,8 @@ Changes take effect when saved, without a restart.
 - **Overlay:** size, seconds on screen, exchanges remembered.
 - **AI:** Ollama address, chat model, embedding model, passages per answer, game version.
 - **Trace:** on/off, days kept, folder location.
+- **Appearance:** dark (default) or light theme, for the settings window and the overlay.
+- **Privacy:** the sharing switch, the install id with a copy button, and a link to the privacy page. The consent question is shown before anything else until it is answered, including on installs upgraded from a version that did not ask.
 - **Knowledge:** add, sync and remove sources.
 - **Setup:** starts by itself when anything is missing. Downloads SPECTRE's own copy of Ollama when the computer has none, the Ollama models and the speech model, imports the default sources, and after the first successful run sets SPECTRE to start with the game. The installer needs nothing installed beforehand.
 
@@ -364,6 +379,12 @@ Implemented. Items marked † are covered by automated tests or command-line che
 - [x] Every question is traced locally.
 - [x] No microphone recording occurs without activation.
 - [x] No full assistant process remains active after game exit.
+- [x] Nothing is sent before the player agrees; "Don't share" leaves the app fully working. †
+- [x] Switching sharing off stops sending and discards the unsent queue. †
+- [x] Usage events and question traces survive being offline and are sent later. †
+- [x] The overlay and settings window follow the chosen theme. †
+- [ ] Traces arrive in the evaluation system (waiting on the RocketRide deployment and keys).
+- [ ] Events confirmed in PostHog from a real install.
 
 ## 13. Changes From the Original Specification
 
@@ -379,6 +400,11 @@ Implemented. Items marked † are covered by automated tests or command-line che
 | Push-to-talk versus toggle to be determined | Configurable; push-to-talk by default | |
 | No memory | Conversation memory and investigation memory | Follow-ups and checklists need it |
 | No diagnostics | Local trace of every question | Bad answers could not be explained without it |
+| Runs entirely locally; nothing leaves the machine | Models and audio stay local; with consent, question traces and usage events are sent | The project is an experiment that improves the assistant from real use, which needs the data |
+| Trace is local only | Trace is local and, with consent, handed to a separate evaluation system | Answers are graded where the assistant cannot see the grading |
+| No user identity | A random install id, with machine details as properties | Tells installs apart without an account and without fingerprinting hardware |
+| Mint and near-black theme, ghost glyph | Dark grey, lime and purple, with an eggshell light theme and a new icon | Restyle, 2026-12-30 |
+| Landing page only | Landing page, docs page and privacy page | The README was the only documentation; the privacy page is needed for consent |
 | — | Personality and banter were tried and removed | The model teased unhelpfully and invented facts |
 | — | A separate bubble for the player's words was tried and reverted | The single bubble read better |
 
@@ -389,17 +415,114 @@ Implemented. Items marked † are covered by automated tests or command-line che
 - **Default model quality.** `gemma3:4b` is weak at coaching; see section 5.
 - **No interrupting.** A new recording cannot start while an answer is still being written.
 - **Platforms.** Built and run on Windows only. Focus detection is Windows-specific.
+- **Evaluation not deployed.** The pipelines and review app are written but have never run on a RocketRide engine. Version 0.2.0 was built without the evaluation URL and key, so it sends to PostHog only.
+- **Unseen in the running app.** The restyle, the consent screen and the Privacy tab pass their automated checks but have not been confirmed on screen.
+- **Key in the binary.** The evaluation key ships inside the app and can be extracted; RocketRide has no rate limit per key. A relay in front of the webhook is planned.
+- **Shared team database.** Evaluation tables share the team's database with everything else in it, separated only by a `spectre_eval_` prefix. A dedicated team or organisation is planned.
+- **Consent prompt on upgrade.** An upgraded install opens the settings window at game start to ask the consent question once, which can pull the player out of a fullscreen game.
+- **Privacy page.** Three facts are still to be filled in: whether IP addresses are stored, how long data is kept, and how fast a deletion request is handled.
+- **Website analytics unconfirmed.** The consent banner and events were tested locally, not yet against live PostHog.
 
 ## 15. Development Principles
 
-1. **Local-first:** Do not require cloud AI services.
+1. **Local AI:** Do not require cloud AI services to answer. Speech recognition, search and the language model run on the player's machine.
 2. **Modular:** Keep individual systems independently maintainable.
 3. **Extensible:** Support additional games in the future.
 4. **Lightweight:** Minimize performance impact while gaming.
 5. **Non-intrusive:** Never interfere with normal game input.
 6. **Accurate:** Ground game-specific answers in retrieved sources.
 7. **Version-aware:** Account for game updates and changed mechanics.
-8. **Privacy-conscious:** Keep microphone audio and personal data local.
+8. **Honest about data:** Audio never leaves the machine. Nothing else is sent before the player agrees, what is sent is listed in plain words, and sharing can be switched off at any time.
 9. **Explainable:** Every answer can be traced back through what was heard, searched and sent to the model.
+10. **Measured from day one:** Capture every interaction from the first release, with the app version, model, prompt version and knowledge base version attached, so any change can be judged against what came before.
+11. **Separate grader:** The assistant hands its trace over and receives nothing back. Grading, reference answers and human review live in another environment that the assistant cannot read.
 
-**Primary development objective:** Build a reliable voice-activated desktop gaming coach that guides the player through what they are doing, using a locally maintained knowledge base, without requiring them to leave their game.
+**Primary development objective:** Build a reliable voice-activated desktop gaming coach that guides the player through what they are doing, using a locally maintained knowledge base, without requiring them to leave their game, and improve it continuously from graded, real use.
+
+## 16. Data Sharing and Analytics
+
+### Consent
+
+- The app asks once, on first run, before anything is sent. The screen lists what is sent, what is never sent, where it goes and why, with two equal buttons: "Share and continue" and "Don't share".
+- The answer is stored as `share_usage` in settings (unset means not asked yet). It can be changed on the Privacy tab.
+- The website asks separately, in a banner, and loads its analytics only after "Allow".
+
+### Identity
+
+- Each install has a random UUID, created once and stored in `install-id`. It is not derived from hardware. Uninstalling leaves it in place; deleting the data folder creates a new one.
+- Machine details travel as properties: operating system and version, processor and core count, memory, graphics adapter names (Windows), screen size and overlay window size, app version.
+- No account, name or email is collected.
+
+### What the app sends
+
+- **Usage events, to PostHog:** `app_started`, `app_stopped`, `setup_step`, `setup_finished`, `question_asked`, `answer_shown`, `answer_failed`, `recording_dropped`, `chat_log_opened`, `settings_changed` (which keys, not values), `source_added` (kind and authority, not the address), `consent_changed`.
+- **Model calls, to PostHog:** one `$ai_trace` and, when the model was called, one `$ai_generation` per question, with the prompt, the reply, token counts and latency.
+- **Question traces, to the evaluation system:** see section 17.
+- **Never:** audio.
+
+### Delivery
+
+- Everything is first written to `outbox.sqlite`, then sent in the background. The queue is capped at 20,000 items or 50 MB, dropping the oldest.
+- An unreachable service leaves items queued, with a back-off from 30 seconds to 30 minutes. An item the service refuses is dropped after 8 refusals.
+- Switching sharing off empties the queue at once.
+- Keys are read at build time from the release workflow's secrets: `SPECTRE_POSTHOG_KEY`, `SPECTRE_POSTHOG_HOST`, `SPECTRE_EVAL_URL`, `SPECTRE_EVAL_KEY`, `SPECTRE_EVAL_CONTENT_TYPE`. A build without a key has that service switched off. The `spectre-kb` command sends nothing; `spectre-kb telemetry status` reports consent, the install id, which services this build has, and the queue depth.
+
+### What the website collects
+
+- PostHog (US cloud), after the visitor allows it: page views, clicks, heatmaps and session replay.
+- Custom events: `download_clicked` (with where on the page), `section_viewed`, `section_time` (seconds per section), `faq_opened`, `theme_changed`, `docs_link_clicked`.
+- A click is not a finished download; real download counts come from the GitHub release asset counters.
+
+## 17. Evaluation
+
+Answers are graded in a separate environment hosted on RocketRide. The assistant only hands the trace over; it never receives a grade and holds no credential that can read one.
+
+### The hand-off
+
+One JSON envelope per question (and per recording that never became a question), posted to the ingest webhook with a bearer key scoped to that one address:
+
+- `schema` (1), `trace_id` (a new UUID per question, also the PostHog `$ai_trace_id`, so the two systems can be joined), `install_id`, `sent_at`
+- `app_version`, `game`, `chat_model`, `embed_model`, `speech_model`
+- `prompt_version` (first 12 hex characters of the SHA-256 of the system prompt template), `kb_version` (a hash over every source's address and content hash)
+- `machine` (as in section 16)
+- `trace` (the full record from section 8)
+
+### Pipelines
+
+- **Ingest:** stores the body untouched in an inbox table. It exposes no tools and no raw SQL, because the key that reaches it ships inside the app.
+- **Store:** used only by the reviewer's session and the driver script; validates inbox items, inserts them into `spectre_eval_traces` once per `trace_id`, and sets rejects aside.
+- **One pipeline per eval,** each isolated so it can change without touching the others: retrieval relevance, groundedness, answer quality, refusal (saying so when nothing covers the question), and reference match (against a human-approved answer for the nearest known question). Performance (latency, tokens, transcription time against thresholds) is computed in SQL without a model.
+- Grades record the eval's name and version, a score from 0 to 1, a verdict, the rationale and the judge model.
+- Grading is started from the review app or by the driver script on a schedule; RocketRide cannot schedule these pipelines itself.
+
+### Data
+
+- Managed SQL for traces, grades, human reviews and reference answers, all prefixed `spectre_eval_`.
+- Managed vector store for embedded questions (clusters, near-duplicates, coverage gaps) and reference lookup.
+- The graph database is not used; nothing asked of the data needs it yet.
+- Managed databases have no export, so the driver script pages every table out to files on a schedule.
+
+### Human in the loop
+
+The developer reviews traces in the review app: accept or override each grade, add a note, and save a good answer as a reference. Overrides become the reference set, and judge-against-human agreement is tracked per eval so the judges themselves are measured.
+
+### The loop
+
+Every trace carries the app version, model, prompt version and knowledge base version. A change to the assistant is judged by comparing grades before and after it, per eval, and `game` is a field on every record so another game needs no change to the schema.
+
+## 18. Website and Releases
+
+- `site/index.html` (landing page), `site/docs.html` (documentation), `site/privacy.html`, with shared `slime.js` and `analytics.js`. Dark and eggshell-light themes, chosen by a toggle and remembered.
+- Published to GitHub Pages by the `Landing page` workflow on every push to `main` that touches `site/`: https://joshuadarron.github.io/spectre/
+- The repository is public and MIT licensed.
+- A release is a tag `vX.Y.Z` matching the version in `Cargo.toml`, `src-tauri/tauri.conf.json` and `package.json`. Versions stay below 1.0 while the project is a pre-release experiment. The download button follows the latest release.
+
+## 19. Next Steps
+
+1. Deploy the evaluation pipelines and review app on RocketRide, mint the ingest key, add `SPECTRE_EVAL_URL` and `SPECTRE_EVAL_KEY` to the release secrets and cut a release that sends traces.
+2. Install 0.2.0 and confirm the consent screen, the Privacy tab, both themes, and events arriving in PostHog.
+3. Confirm the website banner, heatmaps and session replay against live PostHog.
+4. Fill in the three open facts on the privacy page.
+5. Calibrate the judges: the pass threshold and rubrics are first guesses with no data behind them.
+6. Put a relay in front of the ingest webhook and move the evaluation data to its own team or organisation.
+7. Add a second game.
