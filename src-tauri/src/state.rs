@@ -8,12 +8,21 @@ use anyhow::{bail, Result};
 use spectre_core::answer::Answerer;
 use spectre_core::game::GameProfile;
 use spectre_core::identify;
+use spectre_core::ingest::SyncReport;
 use spectre_core::settings::Settings;
 use spectre_core::telemetry;
 
 use crate::audio::Recorder;
 use crate::overlay::Outbox;
 use crate::transcribe::Transcriber;
+
+// Declared here because setup belongs to the state: see `AppState::setup`.
+#[path = "setup_job.rs"]
+pub mod setup_job;
+
+/// Setup as a job: it ends with what was imported, or with what went wrong
+/// in words, the form in which errors cross to the windows.
+pub type SetupJob = setup_job::Job<Result<SyncReport, String>>;
 
 /// What the process is running as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +58,9 @@ pub struct AppState {
     transcriber: Mutex<Option<(String, Arc<Transcriber>)>>,
     /// Set when this process started Ollama itself, so it can stop it again.
     pub ollama_child: Mutex<Option<Child>>,
+    /// The one setup run of this process. Every window that asks for setup
+    /// gets this run, so two can never write the same download.
+    pub setup: Arc<SetupJob>,
     counter: AtomicU64,
     /// Passes of the running transcript made during the current recording.
     pub live_passes: AtomicU64,
@@ -64,6 +76,31 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// The order in which an answer to the sharing question takes effect.
+/// `apply` hands it to telemetry; `keep` saves it and makes it the
+/// settings in force.
+///
+/// A "no" is always kept, even when telemetry could not empty its queue:
+/// telemetry stops queueing and sending either way, and a "no" that was
+/// not saved would turn back into a yes at the next start. The failure is
+/// still returned, so the player is not told something was discarded that
+/// may still be queued; startup empties the queue again whenever the saved
+/// answer is not yes. A "yes" is applied only once it is kept, so nothing
+/// is queued or sent on an answer that did not stick.
+fn record_answer(
+    is_sharing: bool,
+    apply: impl FnOnce() -> Result<()>,
+    keep: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    if is_sharing {
+        keep()?;
+        return apply();
+    }
+    let discarded = apply();
+    keep()?;
+    discarded
+}
+
 impl AppState {
     pub fn new(mode: Mode, settings: Settings, profile: GameProfile) -> Result<Self> {
         let answerer = Arc::new(Answerer::new(&settings, profile.clone())?);
@@ -77,6 +114,7 @@ impl AppState {
             outbox: Mutex::new(Outbox::default()),
             transcriber: Mutex::new(None),
             ollama_child: Mutex::new(None),
+            setup: Arc::default(),
             counter: AtomicU64::new(1),
             live_passes: AtomicU64::new(0),
             live_ms: AtomicU64::new(0),
@@ -138,14 +176,37 @@ impl AppState {
     pub fn set_sharing(&self, is_sharing: bool) -> Result<Settings> {
         let mut settings = self.settings();
         settings.share_usage = Some(is_sharing);
-        settings.save()?;
-        *self
+        record_answer(
+            is_sharing,
+            || telemetry::try_configure(&settings),
+            || {
+                settings.save()?;
+                *self
+                    .settings
+                    .write()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings.clone();
+                Ok(())
+            },
+        )?;
+        Ok(settings)
+    }
+
+    /// Records whether the player wants SPECTRE to start with the game and
+    /// saves it. This is what the sign-in entry is repaired from at each
+    /// start, so it must follow every change the player makes to it. Like
+    /// [`Self::set_sharing`] it leaves the answerer alone.
+    pub fn set_start_with_game(&self, enabled: bool) -> Result<()> {
+        // Held across the save, so a save of other settings cannot slip in
+        // between and be undone by this one.
+        let mut current = self
             .settings
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings.clone();
-        // Applied at once: a "no" stops the sender and empties the outbox.
-        telemetry::configure(&settings);
-        Ok(settings)
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut settings = current.clone();
+        settings.start_with_game = Some(enabled);
+        settings.save()?;
+        *current = settings;
+        Ok(())
     }
 
     pub fn phase(&self) -> MutexGuard<'_, Phase> {
@@ -197,5 +258,63 @@ impl AppState {
         } else {
             format!("{} terms: {}.", self.profile.name, terms.join(", "))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use anyhow::anyhow;
+
+    use super::*;
+
+    #[test]
+    fn a_no_is_kept_even_when_the_queue_cannot_be_emptied() {
+        let is_kept = Cell::new(false);
+        let result = record_answer(
+            false,
+            || Err(anyhow!("the outbox would not open")),
+            || {
+                is_kept.set(true);
+                Ok(())
+            },
+        );
+        assert!(is_kept.get(), "the no was thrown away");
+        // And the caller still hears that the queue may not be empty.
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn a_no_reaches_telemetry_before_it_is_saved() {
+        let order = std::cell::RefCell::new(Vec::new());
+        record_answer(
+            false,
+            || {
+                order.borrow_mut().push("apply");
+                Ok(())
+            },
+            || {
+                order.borrow_mut().push("keep");
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(*order.borrow(), ["apply", "keep"]);
+    }
+
+    #[test]
+    fn a_yes_that_could_not_be_saved_is_not_applied() {
+        let is_applied = Cell::new(false);
+        let result = record_answer(
+            true,
+            || {
+                is_applied.set(true);
+                Ok(())
+            },
+            || Err(anyhow!("the settings file is read-only")),
+        );
+        assert!(result.is_err());
+        assert!(!is_applied.get());
     }
 }

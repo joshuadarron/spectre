@@ -3,6 +3,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { api, errorText, type PrivacyInfo } from "../lib/api";
+import { savedNoNotice } from "./sharing";
 import { Button, FeedbackLine, Section, type Feedback } from "./ui";
 
 /** Where the privacy policy is published, shown so it can be read before opening. */
@@ -16,7 +17,12 @@ export const SHARED_ITEMS: readonly string[] = [
   "A random install id, so your questions can be told apart from other people's. It is not made from anything about you or this computer.",
 ];
 
-type Answer = (isSharing: boolean) => Promise<void>;
+/**
+ * Saves an answer to the sharing question. Resolves with a notice when the
+ * answer was saved but something went wrong afterwards, with null when
+ * nothing did, and rejects when the answer was not saved.
+ */
+type Answer = (isSharing: boolean) => Promise<string | null>;
 
 /**
  * A button that opens the privacy policy in the browser.
@@ -67,7 +73,8 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
  * Shown in place of the settings window until it is answered. Nothing is sent
  * before a yes, and the app works the same after a no.
  *
- * @param onAnswer - Saves the answer; rejects when it could not be saved.
+ * @param onAnswer - Saves the answer; rejects when it could not be saved. A
+ * saved answer closes this screen, so any notice about it is the caller's to show.
  * @returns The consent screen.
  */
 export function ConsentScreen({ onAnswer }: { onAnswer: Answer }) {
@@ -169,10 +176,17 @@ export function PrivacyPanel({ isSharing, onChange }: { isSharing: boolean; onCh
   }, []);
 
   const change = async (next: boolean): Promise<void> => {
+    let notice: string | null;
     try {
-      await onChange(next);
+      notice = await onChange(next);
     } catch (error) {
       setFeedback({ kind: "error", text: errorText(error) });
+      return;
+    }
+    if (notice !== null) {
+      // Saved, but not everything that goes with it worked: do not claim
+      // that what was waiting has been discarded.
+      setFeedback({ kind: "error", text: savedNoNotice(notice) });
       return;
     }
     if (next) {

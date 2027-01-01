@@ -4,6 +4,11 @@
 # it takes precedence.
 [env]
 LIBCLANG_PATH = { value = ".tools/libclang/clang/native", relative = true, force = false }
+# whisper.cpp is built for a fixed CPU baseline (AVX2, FMA, F16C; no AVX-512)
+# instead of for whichever machine runs the build. whisper-rs-sys passes
+# CMAKE_* variables through to CMake, which includes this file before the
+# options are read. See the file for the reasons.
+CMAKE_PROJECT_INCLUDE = { value = "scripts/whisper-cpu-baseline.cmake", relative = true, force = true }
 
 # The C and C++ runtimes are built into the programs, so a computer that
 # has never had the Visual C++ redistributable installed can still run them.

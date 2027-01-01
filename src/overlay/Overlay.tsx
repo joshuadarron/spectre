@@ -147,10 +147,22 @@ const MARKDOWN_COMPONENTS: Components = {
   td: ({ children }) => <td className="border-b border-line/50 px-1.5 py-1 align-top first:pl-0">{children}</td>,
 };
 
-function AnswerText({ text }: { text: string }) {
+/**
+ * Elements an answer is never drawn with. An image is fetched the moment it
+ * is drawn, so one written by the model (or by text planted in a source the
+ * model read) would send its address, and anything put in it, off the
+ * computer.
+ */
+const MARKDOWN_DISALLOWED = ["img"];
+
+export function AnswerText({ text }: { text: string }) {
   return (
     <div className="space-y-1.5 text-[13.5px] leading-[1.45] text-ink">
-      <Markdown remarkPlugins={MARKDOWN_PLUGINS} components={MARKDOWN_COMPONENTS}>
+      <Markdown
+        remarkPlugins={MARKDOWN_PLUGINS}
+        components={MARKDOWN_COMPONENTS}
+        disallowedElements={MARKDOWN_DISALLOWED}
+      >
         {linkCitations(text)}
       </Markdown>
     </div>

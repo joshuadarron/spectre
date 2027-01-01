@@ -377,6 +377,7 @@
         <h3 id="requirements">What you need</h3>
         <ul>
           <li>Windows 10 or 11, 64-bit</li>
+          <li>A processor with AVX2. The speech recognition is built for it and does not run without it.</li>
           <li>A microphone</li>
           <li>About 10 GB of free disk space</li>
           <li>An internet connection for the first setup</li>
@@ -393,19 +394,19 @@
         <p class="note">The installer isn't code-signed yet, so Windows may show "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>.</p>
 
         <h3 id="first-setup">First setup</h3>
-        <p>SPECTRE opens and sets itself up straight away. Progress shows in the window, with a tick for each part when it is ready. The first setup downloads about 6 GB, so start it a little before you want to play.</p>
+        <p>SPECTRE opens and sets itself up straight away. Progress shows in the window, with a tick for each part when it is ready. The first setup downloads about 9 GB, so start it a little before you want to play.</p>
         <div class="table"><table>
           <thead><tr><th>Part</th><th>Details</th></tr></thead>
           <tbody>
-            <tr><td>Language model engine</td><td>Ollama, 1.8 GB. If the computer has no Ollama, setup downloads its own copy into <code>%APPDATA%\spectre\ollama</code> and runs it only while SPECTRE is running. If you already have Ollama installed, SPECTRE uses yours.</td></tr>
-            <tr><td>Language model</td><td><code>qwen3.5:4b</code>, 3.3 GB.</td></tr>
+            <tr><td>Language model engine</td><td>Ollama, 1.8 GB. If the computer has no Ollama, setup downloads its own copy into <code>%APPDATA%\spectre\ollama</code> and runs it only while SPECTRE is running: that copy ends when SPECTRE does. The download is checked against a pinned SHA-256 before it is used. If you already have Ollama installed, SPECTRE uses yours.</td></tr>
+            <tr><td>Language model</td><td><code>gemma4:e4b</code>, 6.6 GB.</td></tr>
             <tr><td>Embedding model</td><td><code>nomic-embed-text</code>, a small model used for search.</td></tr>
             <tr><td>Speech model</td><td>The whisper model that turns your voice into text.</td></tr>
             <tr><td>Knowledge base</td><td>The Phasmophobia wiki and the developer's Steam announcements.</td></tr>
           </tbody>
         </table></div>
         <p>The first-run screen also asks whether SPECTRE may share your questions, the answers and usage data to help improve the assistant. Either answer works, and you can change it in settings later. See <a href="#sharing">What is sent</a>.</p>
-        <p>Setup happens once. If it is interrupted, open SPECTRE again and it carries on with whatever is still missing. When it finishes, SPECTRE is set to start with the game: from then on it appears when Phasmophobia starts and leaves when it exits.</p>
+        <p>Setup happens once. If it is interrupted, open SPECTRE again and it carries on with whatever is still missing; the Ollama download resumes from where it stopped. When it finishes, SPECTRE is set to start with the game: from then on it appears when Phasmophobia starts and leaves when it exits.</p>
       </section>
 
       <section id="using">
@@ -428,6 +429,14 @@
           <li><b>"What do we have so far?"</b> gives a checklist.</li>
           <li><b>"What should I test next?"</b> gives the next evidence to check.</li>
           <li><b>"New contract"</b> clears the memory.</li>
+          <li><b>"Undo"</b> or <b>"scratch that"</b> takes back the last change, a cleared memory included.</li>
+        </ul>
+        <p>What changes the memory, and what does not:</p>
+        <ul>
+          <li>Evidence is noted only from a plain report. A question ("could it be a demon with freezing?") is answered and never changes the memory.</li>
+          <li>Every change is announced at the start of the reply: "Noted: Freezing Temperatures.", "Ruled out: Spirit Box."</li>
+          <li>If SPECTRE hears an evidence name but not whether you found it, it asks a short question and notes nothing until you answer.</li>
+          <li>A new investigation starts only when you say so plainly ("new contract", "we're starting over"). The same words inside a question or a longer remark clear nothing.</li>
         </ul>
         <p>The memory is saved in <code>%APPDATA%\spectre\progress</code>, so it survives a restart. After a break SPECTRE asks whether it still stands. It is forgotten after six hours.</p>
       </section>
@@ -446,7 +455,8 @@
           <li><b>Push-to-talk</b> is the default recording mode. <b>Toggle mode</b>, where you press once and it stops when you stop talking, is in settings.</li>
           <li>The hotkeys work only while the game's window has focus. Tabbed out to the desktop, the keys type normally and nothing records. Losing focus in the middle of a recording cancels it.</li>
           <li>A recording has a maximum length, 30 seconds by default.</li>
-          <li>Pressing the talk key while an answer is still being written does nothing until it finishes.</li>
+          <li>Pressing the talk key while an answer is still being written does nothing until it finishes, unless the answer is stuck. If it has shown nothing for 30 seconds, or has stopped part way for 8 seconds, a new press gives it up and records your next question.</li>
+          <li>A model reply that stalls times out by itself: after 60 seconds with nothing new, or 120 seconds in all.</li>
         </ul>
       </section>
 
@@ -467,7 +477,7 @@
             <tr><td>Privacy</td><td>Sharing on or off, and your install id.</td></tr>
           </tbody>
         </table></div>
-        <p><b>Start the watcher when I sign in</b> is the setting that makes SPECTRE appear with the game. The installer's first setup switches it on for you. If you built SPECTRE yourself, tick it here.</p>
+        <p><b>Start the watcher when I sign in</b> is the setting that makes SPECTRE appear with the game. The installer's first setup switches it on for you. If you built SPECTRE yourself, tick it here. Your choice is saved, and SPECTRE puts it back each time it starts, so an update does not switch it off.</p>
       </section>
 
       <section id="knowledge">
@@ -647,6 +657,7 @@ aliases = [<span class="s">"ghost orbs"</span>, <span class="s">"ghost orb"</spa
             <tr><td><code>traces</code></td><td>The trace files.</td></tr>
             <tr><td><code>games\</code></td><td>Game profiles you added.</td></tr>
             <tr><td><code>ollama</code></td><td>SPECTRE's own copy of Ollama, if setup downloaded one.</td></tr>
+            <tr><td><code>outbox.sqlite</code></td><td>Anything waiting to be sent, if you agreed to share. At most 10,000 items or 25 MB for each of the two services (20,000 items or 50 MB in all); the oldest are dropped beyond that.</td></tr>
           </tbody>
         </table></div>
       </section>
@@ -659,7 +670,7 @@ aliases = [<span class="s">"ghost orbs"</span>, <span class="s">"ghost orb"</spa
         <h3 id="key-does-nothing">The talk key does nothing</h3>
         <ul>
           <li>The hotkeys work only while the game's window has focus. Click back into the game.</li>
-          <li>A new recording cannot start while an answer is still being written. Wait for it to finish.</li>
+          <li>A new recording cannot start while an answer is still being written. Wait for it to finish. If the answer is stuck (nothing for 30 seconds, or stopped part way for 8 seconds), press the talk key again to give it up.</li>
           <li>If the game uses the same key, pick a different one in settings.</li>
         </ul>
 
@@ -695,7 +706,7 @@ pnpm tauri build --no-bundle   <span class="c"># builds target/release/spectre.e
 
         <h3 id="first-run">First run of your own build</h3>
 <pre><code>./target/release/<span class="k">spectre-kb</span> setup</code></pre>
-        <p>This downloads the language model (<code>qwen3.5:4b</code>) and embedding model (<code>nomic-embed-text</code>) through Ollama, downloads the whisper speech model, and imports the Phasmophobia wiki and the developer's Steam announcements. It is a few gigabytes the first time. <code>spectre-kb status</code> shows what is in place.</p>
+        <p>This downloads the language model (<code>gemma4:e4b</code>) and embedding model (<code>nomic-embed-text</code>) through Ollama, downloads the whisper speech model, and imports the Phasmophobia wiki and the developer's Steam announcements. It is a few gigabytes the first time. <code>spectre-kb status</code> shows what is in place.</p>
         <p>Then open settings and tick <b>Start the watcher when I sign in</b>:</p>
 <pre><code>./target/release/<span class="k">spectre</span> <span class="s">--settings</span></code></pre>
         <p>From then on SPECTRE appears when Phasmophobia starts and leaves when it exits.</p>

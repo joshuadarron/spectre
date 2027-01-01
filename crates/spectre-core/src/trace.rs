@@ -10,7 +10,7 @@
 //! it for evaluation.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use chrono::{Days, Local, NaiveDate};
@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::ollama::{ChatMessage, ChatStats};
 use crate::paths;
 use crate::progress::Progress;
+use crate::settings::Settings;
 
 /// How a spoken question was captured.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -109,16 +110,21 @@ pub fn write(trace: &Trace) -> Result<()> {
     Ok(())
 }
 
-/// Deletes trace files for days more than `keep_days` ago. Files that are
-/// not named for a day are left alone.
-pub fn prune(keep_days: u32) -> Result<()> {
-    let Some(oldest_kept) = Local::now()
-        .date_naive()
-        .checked_sub_days(Days::new(keep_days as u64))
-    else {
+/// Deletes the traces that have outlived the player's setting. For every
+/// start, whether or not traces are being written: switching them off must
+/// not leave what was already recorded, everything the player said
+/// included, on disk for good.
+pub fn keep_recent(settings: &Settings) -> Result<()> {
+    keep_recent_in(&dir()?, settings, Local::now().date_naive())
+}
+
+/// Deletes trace files for days more than `trace_days` before `today`.
+/// Files that are not named for a day are left alone.
+fn keep_recent_in(dir: &Path, settings: &Settings, today: NaiveDate) -> Result<()> {
+    let Some(oldest_kept) = today.checked_sub_days(Days::new(settings.trace_days as u64)) else {
         return Ok(());
     };
-    for entry in std::fs::read_dir(dir()?)? {
+    for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
         let day = path
             .file_name()
@@ -158,4 +164,32 @@ pub fn recent(count: usize) -> Result<Vec<Trace>> {
     }
     let skip = traces.len().saturating_sub(count);
     Ok(traces.split_off(skip))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_traces_are_deleted_even_with_tracing_switched_off() {
+        let dir = std::env::temp_dir().join(format!("spectre-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["2026-12-01.jsonl", "2026-12-24.jsonl", "2026-12-31.jsonl", "notes.txt"] {
+            std::fs::write(dir.join(name), "{}\n").unwrap();
+        }
+        let today = NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
+        let settings = Settings {
+            trace_enabled: false,
+            trace_days: 7,
+            ..Settings::default()
+        };
+        keep_recent_in(&dir, &settings, today).unwrap();
+        let mut left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["2026-12-24.jsonl", "2026-12-31.jsonl", "notes.txt"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

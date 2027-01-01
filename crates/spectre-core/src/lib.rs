@@ -3,6 +3,7 @@
 //! Everything that does not need a window lives here so the overlay app, the
 //! knowledge-base CLI and the game watcher all run the same code:
 //!
+//! - [`atomic`]: writing files so they are never left half-written
 //! - [`settings`]: user preferences (Settings Manager)
 //! - [`game`]: game profiles
 //! - [`process`]: game process detection (Lifecycle Manager's eyes)
@@ -18,6 +19,7 @@
 //!   the player has agreed to it
 
 pub mod answer;
+pub mod atomic;
 pub mod autostart;
 pub mod game;
 pub mod identify;

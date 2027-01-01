@@ -6,6 +6,10 @@ name: Release
 #
 # Running the workflow by hand builds the installer without releasing it;
 # it is kept with the run as an artifact.
+#
+# Nothing is built or published until the same tests that run on every push
+# have passed for this commit, and the tag matches the version the app
+# reports.
 
 on:
   push:
@@ -16,27 +20,41 @@ permissions:
   contents: write
 
 jobs:
-  installer:
+  # Quick, and separate from the tests, so a wrong tag fails in seconds.
+  # The version is the one in Cargo.toml: the app and its telemetry report
+  # it, and Tauri names the installer from it.
+  version:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Check the versions agree and match the tag
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: ./scripts/check-version.ps1 -Tag "$env:TAG"
 
-      - name: Check the tag matches the app version
-        if: github.ref_type == 'tag'
-        run: |
-          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne "${{ github.ref_name }}") {
-            throw "Tag ${{ github.ref_name }} does not match version $version in src-tauri/tauri.conf.json. Change it there, in Cargo.toml and in package.json, commit, and tag again."
-          }
+  # The CI workflow, run for this exact commit.
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  installer:
+    # A failed, cancelled or skipped job here skips this one, and publishing
+    # is a step of this job, so there is no way to a release around the tests.
+    needs: [version, test]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
+      # The CPU baseline file is part of the key because cargo does not rebuild
+      # whisper.cpp when only that file changes, and a cached build from
+      # before a change would carry the old instruction set.
       - uses: Swatinem/rust-cache@v2
         with:
-          key: release
+          key: release-${{ hashFiles('scripts/whisper-cpu-baseline.cmake') }}
 
       - run: pnpm install --frozen-lockfile
       # whisper.cpp's bindings are generated at build time and need libclang.
@@ -57,6 +75,13 @@ jobs:
           SPECTRE_EVAL_KEY: ${{ secrets.SPECTRE_EVAL_KEY }}
           SPECTRE_EVAL_CONTENT_TYPE: ${{ secrets.SPECTRE_EVAL_CONTENT_TYPE }}
         run: pnpm bundle
+
+      # whisper.cpp must be built for the fixed baseline in
+      # scripts/whisper-cpu-baseline.cmake (AVX2, no AVX-512), not for this
+      # runner's CPU, or the installer crashes on CPUs with less. This reads
+      # what CMake actually used and stops the job before anything is kept.
+      - name: Check the CPU baseline of the whisper.cpp build
+        run: ./scripts/check-whisper-cpu-baseline.ps1 -BuildDir target/release/build
 
       - name: Collect the installer
         id: collect
@@ -84,3 +109,29 @@ jobs:
             --title "SPECTRE ${{ github.ref_name }}" `
             --generate-notes `
             --verify-tag
+
+  # Sends the same installer to https://aweshua.itch.io/spectre. A separate job,
+  # so a problem at itch.io never blocks the GitHub release and can be re-run alone.
+  itch:
+    needs: installer
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: SPECTRE-setup
+          path: out
+
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then
+            echo "::warning::BUTLER_API_KEY is not set, skipping itch.io"
+            exit 0
+          fi
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler push out aweshua/spectre:windows --userversion "${GITHUB_REF_NAME#v}"

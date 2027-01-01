@@ -44,6 +44,9 @@ SPECTRE must only operate while the configured game is running.
 
 A lightweight watcher (`spectre-watcher`) may run independently, started at sign-in when the player enables autostart. The full assistant must not remain active when the game is closed.
 
+- "Start with the game" is a saved choice (`start_with_game` in settings). Each time the app starts it repairs the sign-in entry from that choice: it points the entry at the current watcher and starts the watcher. An update or a reinstall therefore does not switch it off. Only the player switches it off.
+- An install from before the choice was saved takes it from the sign-in entry it already has.
+
 - A game session is identified by the game process's identity (process id and start time), not just its name.
 - If the game restarts quickly, the running assistant is adopted by the new session.
 - If the player quits SPECTRE during a session, it is not relaunched until the next game session.
@@ -135,7 +138,7 @@ Answers are Markdown and rendered as such.
 - Hotkeys are registered **only while the game's window has focus**. Tabbed out to the desktop, the keys type normally and nothing records. Losing focus mid-recording cancels the recording.
 - Recording mode is configurable: push-to-talk (default) or toggle. Toggle mode can stop after a period of silence.
 - A recording has a maximum length (default 30 seconds).
-- Pressing the hotkey while an answer is still being written does nothing until it finishes.
+- Pressing the hotkey while an answer is still being written does nothing, unless the answer is stuck. An answer counts as stuck when it has shown nothing for 30 seconds, or has shown its first words and then nothing new for 8 seconds. A new press then gives it up ("Stopped waiting for that answer.") and records the next question.
 
 ### Live transcription
 
@@ -154,7 +157,9 @@ Answers are Markdown and rendered as such.
 
 ## 5. AI Backend
 
-Ollama is the local LLM runtime. Defaults: `qwen3.5:4b` for chat, `nomic-embed-text` for embeddings. Requests use a low temperature and disable out-loud reasoning so the first words arrive quickly.
+Ollama is the local LLM runtime. Defaults: `gemma4:e4b` for chat, `nomic-embed-text` for embeddings. Requests use a low temperature and disable out-loud reasoning so the first words arrive quickly.
+
+A model reply that stalls times out: after 60 seconds with nothing received (before the first piece or between two pieces), or 120 seconds for the whole reply. The player is told the model took too long and can ask again.
 
 ### Answer pipeline
 
@@ -166,6 +171,7 @@ Every message takes one of two paths.
 - **Checklist:** "what do we have so far?" returns confirmed, ruled-out and untested evidence, plus anything else noted.
 - **Note:** a plain report ("we found the bone") is acknowledged and remembered.
 - **Fresh start:** "new contract" and similar clear the investigation's memory.
+- **Undo:** "undo" or "scratch that" takes back the last change to the memory.
 
 **Model replies.** Everything else:
 
@@ -202,9 +208,17 @@ Progress is remembered between questions and across a restart, per game.
 - **After 6 hours:** everything is forgotten.
 - "New contract" (and similar phrases) clears it at once.
 
+What a message is (a report, a question, a statement that the player is starting over) is worked out before the memory is touched, by deterministic code with no model call.
+
+- **Only a plain report writes evidence.** A question is answered and never changes the memory: evidence named in a question is looked up, not stored.
+- **Every change is announced** at the start of the reply, whichever path answers: "Noted: **Ghost Orb**.", "Ruled out: **Spirit Box**.", "Fresh start".
+- **Unclear wording gets a short question.** When an evidence name is heard without whether it was found, nothing is stored and the player is asked; a plain "yes" then confirms it.
+- **Undo.** "Undo", "scratch that" and similar, as the whole message, put back what was noted before the last change, a fresh start included. It goes one step back.
+- **A new investigation starts only when the player says so plainly.** The whole message has to be that statement, with at most a closing question such as "what should I look for first?". A question that holds the same words ("how do I reset the breaker"), a denial ("don't start over") or a passing mention clears nothing.
+
 ### Model choice
 
-The default is `qwen3.5:4b` (3.3 GB), chosen as the best-evidenced model under 5 GB; it has not yet been compared with the others in a live game. The earlier default, `gemma3:4b`, is fast (1 to 4 seconds) but weak at multi-turn coaching: it echoes the player's words, drifts from the question and sometimes gets advice backwards. `qwen3.5:9b` coached correctly in the same tests at 3 to 6.5 seconds with the game closed and 7 to 12 seconds with it running, and needs more graphics memory. The chat model is a setting; `spectre-kb ask --model <name>` compares models on the same conversation.
+The default is `gemma4:e4b` (a 6.6 GB download, about 4.8 GB of graphics memory in use). It was chosen from a benchmark of nine models under 10 GB on 45 Phasmophobia questions run through the real pipeline, the five leaders twice: it scored level with `qwen3.5:9b` and the earlier default `qwen3.5:4b` (82%, 83% and 80%), with the fewest false claims and wrong answers, answers in under a second with the game closed, and uses about 2 GB less graphics memory than `qwen3.5:9b`. `gemma4:12b-it-qat` scored highest (85%) but needs 8.2 GB of graphics memory and over 2 seconds. None of this was measured with the game running. The earlier default, `gemma3:4b`, is fast (1 to 4 seconds) but weak at multi-turn coaching: it echoes the player's words, drifts from the question and sometimes gets advice backwards. `qwen3.5:9b` coached correctly in the same tests at 3 to 6.5 seconds with the game closed and 7 to 12 seconds with it running, and needs more graphics memory. The chat model is a setting; `spectre-kb ask --model <name>` compares models on the same conversation.
 
 ## 6. Spoken Answers (Removed)
 
@@ -299,7 +313,7 @@ One JSON object per line, one file per day:
 | Styling | Tailwind CSS |
 | Markdown rendering | react-markdown with GitHub-flavoured Markdown |
 | Global shortcuts | Tauri Global Shortcut, gated on game focus |
-| Speech recognition | whisper.cpp (`base.en`, on the processor) |
+| Speech recognition | whisper.cpp (`base.en`, on the processor; built for a fixed baseline of x86-64 with AVX2, which the processor must have) |
 | LLM runtime | Ollama |
 | Embeddings | Ollama embedding model (`nomic-embed-text`) |
 | Knowledge store | SQLite with stored vectors and FTS5 keyword search |
@@ -355,6 +369,8 @@ Changes take effect when saved, without a restart.
 - **Privacy:** the sharing switch, the install id with a copy button, and a link to the privacy page. The consent question is shown before anything else until it is answered, including on installs upgraded from a version that did not ask.
 - **Knowledge:** add, sync and remove sources.
 - **Setup:** starts by itself when anything is missing. Downloads SPECTRE's own copy of Ollama when the computer has none, the Ollama models and the speech model, imports the default sources, and after the first successful run sets SPECTRE to start with the game. The installer needs nothing installed beforehand.
+  - The Ollama download is a pinned release, checked against its pinned size and SHA-256 before it is unpacked or run. An interrupted download resumes from where it stopped.
+  - The Ollama that SPECTRE starts ends with SPECTRE, however SPECTRE ends. An Ollama that was already running is left alone.
 
 ## 12. Acceptance Criteria
 
@@ -412,9 +428,9 @@ Implemented. Items marked † are covered by automated tests or command-line che
 
 - **Live transcript lag.** On the processor, with a game running, words trail speech by roughly a second. Truly instant text needs the speech model on the graphics card (a Vulkan or CUDA build of whisper.cpp); not yet done.
 - **Slow final transcript.** One recording took 23 seconds to transcribe a minute after the game launched; the cause is not known. The trace now records live-pass timing to help find it.
-- **Default model quality.** `qwen3.5:4b` is untested in a live game; `gemma3:4b` before it was weak at coaching. See section 5.
-- **No interrupting.** A new recording cannot start while an answer is still being written.
-- **Platforms.** Built and run on Windows only. Focus detection is Windows-specific.
+- **Default model quality.** `gemma4:e4b` is untested in a live game; `gemma3:4b` before it was weak at coaching. See section 5.
+- **No interrupting.** A new recording cannot start while an answer is still being written, unless the answer is stuck (section 4).
+- **Platforms.** Built and run on Windows only. Focus detection is Windows-specific. The processor must support AVX2.
 - **Evaluation not deployed.** The pipelines and review app are written but have never run on a RocketRide engine. Version 0.2.0 was built without the evaluation URL and key, so it sends to PostHog only.
 - **Unseen in the running app.** The restyle, the consent screen and the Privacy tab pass their automated checks but have not been confirmed on screen.
 - **Key in the binary.** The evaluation key ships inside the app and can be extracted; RocketRide has no rate limit per key. A relay in front of the webhook is planned.
@@ -462,7 +478,7 @@ Implemented. Items marked † are covered by automated tests or command-line che
 
 ### Delivery
 
-- Everything is first written to `outbox.sqlite`, then sent in the background. The queue is capped at 20,000 items or 50 MB, dropping the oldest.
+- Everything is first written to `outbox.sqlite`, then sent in the background. The queue is capped at 10,000 items or 25 MB for each service (20,000 items or 50 MB in total), dropping that service's oldest.
 - An unreachable service leaves items queued, with a back-off from 30 seconds to 30 minutes. An item the service refuses is dropped after 8 refusals.
 - Switching sharing off empties the queue at once.
 - Keys are read at build time from the release workflow's secrets: `SPECTRE_POSTHOG_KEY`, `SPECTRE_POSTHOG_HOST`, `SPECTRE_EVAL_URL`, `SPECTRE_EVAL_KEY`, `SPECTRE_EVAL_CONTENT_TYPE`. A build without a key has that service switched off. The `spectre-kb` command sends nothing; `spectre-kb telemetry status` reports consent, the install id, which services this build has, and the queue depth.
@@ -515,7 +531,8 @@ Every trace carries the app version, model, prompt version and knowledge base ve
 - `site/index.html` (landing page), `site/docs.html` (documentation), `site/privacy.html`, with shared `slime.js` and `analytics.js`. Dark and eggshell-light themes, chosen by a toggle and remembered.
 - Published to GitHub Pages by the `Landing page` workflow on every push to `main` that touches `site/`: https://joshuadarron.github.io/spectre/
 - The repository is public and MIT licensed.
-- A release is a tag `vX.Y.Z` matching the version in `Cargo.toml`, `src-tauri/tauri.conf.json` and `package.json`. Versions stay below 1.0 while the project is a pre-release experiment. The download button follows the latest release.
+- A release is a tag `vX.Y.Z` matching the version in `Cargo.toml` (`[workspace.package]`) and `package.json`. The version lives in those two files only: `src-tauri/tauri.conf.json` has none of its own, and `scripts/check-version.ps1` fails if it does. Versions stay below 1.0 while the project is a pre-release experiment. The download button follows the latest release.
+- Before anything is built or published, the `Release` workflow runs the CI tests for the tagged commit and the version check. After the build it checks that whisper.cpp was built for the fixed CPU baseline (AVX2, no AVX-512) with `scripts/check-whisper-cpu-baseline.ps1`.
 
 ## 19. Next Steps
 

@@ -54,12 +54,37 @@ pub struct ChatStats {
 pub struct ChatReply {
     pub text: String,
     pub stats: ChatStats,
+    /// Why the model stopped, as Ollama gave it: "stop", or "length" when
+    /// the reply was cut at the token limit. None when the stream ended
+    /// without saying.
+    pub done_reason: Option<String>,
 }
+
+/// How long a chat may send nothing, before its first byte or between two
+/// pieces of the reply. Long enough for a cold model to load.
+const CHAT_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a whole chat reply may take, however steadily it arrives.
+const CHAT_DEADLINE: Duration = Duration::from_secs(120);
+
+/// A chat reply stalled or ran past its deadline. Its message is written
+/// for the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChatTimedOut;
+
+impl std::fmt::Display for ChatTimedOut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("The model took too long to answer. Try asking again.")
+    }
+}
+
+impl std::error::Error for ChatTimedOut {}
 
 #[derive(Clone)]
 pub struct Ollama {
     base: String,
     http: reqwest::Client,
+    chat_idle_timeout: Duration,
+    chat_deadline: Duration,
 }
 
 impl Ollama {
@@ -70,6 +95,8 @@ impl Ollama {
         Ok(Self {
             base: base_url.trim_end_matches('/').to_string(),
             http,
+            chat_idle_timeout: CHAT_IDLE_TIMEOUT,
+            chat_deadline: CHAT_DEADLINE,
         })
     }
 
@@ -133,7 +160,8 @@ impl Ollama {
             .await
             .map_err(|err| self.unreachable(err))?
             .error_for_status()?;
-        read_ndjson(response, |line: Line| {
+        // A download may sit on one layer for minutes: no idle limit here.
+        read_ndjson(response, None, |line: Line| {
             if let Some(error) = line.error {
                 bail!("pulling {model}: {error}");
             }
@@ -171,7 +199,25 @@ impl Ollama {
 
     /// Streams a chat completion, calling `on_token` for each piece of text,
     /// and returns the whole answer with Ollama's figures for it.
+    ///
+    /// Fails with [`ChatTimedOut`] when Ollama goes quiet for too long or the
+    /// whole reply takes too long, so a hung model cannot hold the caller.
     pub async fn chat_stream(
+        &self,
+        model: &str,
+        messages: &[ChatMessage],
+        on_token: impl FnMut(&str),
+    ) -> Result<ChatReply> {
+        tokio::time::timeout(
+            self.chat_deadline,
+            self.chat_stream_unbounded(model, messages, on_token),
+        )
+        .await
+        .unwrap_or_else(|_| Err(ChatTimedOut.into()))
+    }
+
+    /// [`Self::chat_stream`] without the overall deadline.
+    async fn chat_stream_unbounded(
         &self,
         model: &str,
         messages: &[ChatMessage],
@@ -194,7 +240,7 @@ impl Ollama {
             #[serde(default)]
             content: String,
         }
-        let response = self
+        let request = self
             .http
             .post(format!("{}/api/chat", self.base))
             .json(&json!({
@@ -208,17 +254,23 @@ impl Ollama {
                 "options": { "temperature": 0.2, "num_ctx": 8192, "num_predict": 160 },
                 "keep_alive": "30m",
             }))
-            .send()
+            .send();
+        // Ollama answers with nothing at all, not even a status, until the
+        // model is loaded and has its first word.
+        let response = tokio::time::timeout(self.chat_idle_timeout, request)
             .await
+            .map_err(|_| ChatTimedOut)?
             .map_err(|err| self.unreachable(err))?;
         let response = ok_or_ollama_error(response, model).await?;
         let mut answer = String::new();
         let mut stats = ChatStats::default();
-        read_ndjson(response, |line: Line| {
+        let mut done_reason = None;
+        read_ndjson(response, Some(self.chat_idle_timeout), |line: Line| {
             if let Some(error) = line.error {
                 bail!("Ollama: {error}");
             }
             if let Some(reason) = line.done_reason {
+                done_reason = Some(reason.clone());
                 stats = ChatStats {
                     stop_reason: reason,
                     prompt_tokens: line.prompt_eval_count.unwrap_or(0),
@@ -240,6 +292,7 @@ impl Ollama {
         Ok(ChatReply {
             text: answer,
             stats,
+            done_reason,
         })
     }
 
@@ -284,13 +337,22 @@ async fn ok_or_ollama_error(response: reqwest::Response, model: &str) -> Result<
 }
 
 /// Reads a newline-delimited JSON stream, handing each decoded line to `handle`.
+/// With `idle`, fails with [`ChatTimedOut`] when nothing arrives for that long.
 async fn read_ndjson<T: for<'de> Deserialize<'de>>(
     response: reqwest::Response,
+    idle: Option<Duration>,
     mut handle: impl FnMut(T) -> Result<()>,
 ) -> Result<()> {
     let mut stream = response.bytes_stream();
     let mut buffer: Vec<u8> = Vec::new();
-    while let Some(chunk) = stream.next().await {
+    loop {
+        let next = match idle {
+            Some(idle) => tokio::time::timeout(idle, stream.next())
+                .await
+                .map_err(|_| ChatTimedOut)?,
+            None => stream.next().await,
+        };
+        let Some(chunk) = next else { break };
         buffer.extend_from_slice(&chunk.context("reading Ollama stream")?);
         while let Some(end) = buffer.iter().position(|byte| *byte == b'\n') {
             let line: Vec<u8> = buffer.drain(..=end).collect();
@@ -305,4 +367,188 @@ async fn read_ndjson<T: for<'de> Deserialize<'de>>(
         handle(serde_json::from_slice(rest).context("decoding Ollama stream line")?)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::mpsc;
+    use std::time::Instant;
+
+    use super::*;
+
+    /// What the stand-in for Ollama does with a chat request.
+    enum Stub {
+        /// Accepts the request and never answers.
+        Silent,
+        /// Sends these lines, then keeps the connection open and says no more.
+        ThenStalls(&'static [&'static str]),
+        /// Sends these lines and ends the reply.
+        ThenEnds(&'static [&'static str]),
+        /// Sends the same line again and again, this far apart.
+        Trickles(&'static str, Duration),
+    }
+
+    fn read_request(stream: &mut TcpStream) {
+        let mut seen = Vec::new();
+        let mut chunk = [0u8; 4096];
+        loop {
+            let Ok(read) = stream.read(&mut chunk) else {
+                return;
+            };
+            if read == 0 {
+                return;
+            }
+            seen.extend_from_slice(&chunk[..read]);
+            let Some(head_end) = seen.windows(4).position(|bytes| bytes == b"\r\n\r\n") else {
+                continue;
+            };
+            let head = String::from_utf8_lossy(&seen[..head_end]).to_ascii_lowercase();
+            let body_length = head
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length:"))
+                .and_then(|length| length.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            if seen.len() >= head_end + 4 + body_length {
+                return;
+            }
+        }
+    }
+
+    fn send_line(stream: &mut TcpStream, line: &str) -> bool {
+        let body = format!("{line}\n");
+        stream
+            .write_all(format!("{:x}\r\n{body}\r\n", body.len()).as_bytes())
+            .and_then(|_| stream.flush())
+            .is_ok()
+    }
+
+    /// Serves one chat request on a local port. The connection stays open
+    /// until the returned sender is dropped.
+    fn stub(behaviour: Stub) -> (Ollama, mpsc::Sender<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let (hold, released) = mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            read_request(&mut stream);
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n\
+                        Transfer-Encoding: chunked\r\n\r\n";
+            match behaviour {
+                Stub::Silent => {}
+                Stub::ThenStalls(lines) => {
+                    let _ = stream.write_all(head.as_bytes());
+                    lines.iter().all(|line| send_line(&mut stream, line));
+                }
+                Stub::ThenEnds(lines) => {
+                    let _ = stream.write_all(head.as_bytes());
+                    lines.iter().all(|line| send_line(&mut stream, line));
+                    let _ = stream.write_all(b"0\r\n\r\n");
+                    return;
+                }
+                Stub::Trickles(line, pause) => {
+                    let _ = stream.write_all(head.as_bytes());
+                    while send_line(&mut stream, line) {
+                        if released.recv_timeout(pause) != Err(mpsc::RecvTimeoutError::Timeout) {
+                            return;
+                        }
+                    }
+                }
+            }
+            // Blocks until the test lets go of the sender.
+            let _ = released.recv();
+        });
+        let ollama = Ollama::new(&format!("http://{address}")).unwrap();
+        (ollama, hold)
+    }
+
+    fn timed_out(result: &Result<ChatReply>) -> bool {
+        matches!(result, Err(err) if err.downcast_ref::<ChatTimedOut>().is_some())
+    }
+
+    const WORD: &str = r#"{"message":{"role":"assistant","content":"Salt "}}"#;
+
+    #[tokio::test]
+    async fn chat_stream_errors_when_the_stream_goes_idle() {
+        let (mut ollama, _hold) = stub(Stub::ThenStalls(&[WORD]));
+        ollama.chat_idle_timeout = Duration::from_millis(300);
+        let mut shown = String::new();
+        let started = Instant::now();
+        let result = ollama
+            .chat_stream("m", &[ChatMessage::user("hi")], |delta| {
+                shown.push_str(delta)
+            })
+            .await;
+        assert!(timed_out(&result), "{:?}", result.err());
+        assert_eq!(shown, "Salt ");
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[tokio::test]
+    async fn chat_stream_errors_when_no_reply_ever_starts() {
+        let (mut ollama, _hold) = stub(Stub::Silent);
+        ollama.chat_idle_timeout = Duration::from_millis(300);
+        let started = Instant::now();
+        let result = ollama
+            .chat_stream("m", &[ChatMessage::user("hi")], |_| {})
+            .await;
+        assert!(timed_out(&result), "{:?}", result.err());
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[tokio::test]
+    async fn chat_stream_errors_at_the_deadline_though_words_keep_coming() {
+        let (mut ollama, _hold) = stub(Stub::Trickles(WORD, Duration::from_millis(40)));
+        ollama.chat_idle_timeout = Duration::from_secs(5);
+        ollama.chat_deadline = Duration::from_millis(400);
+        let mut words = 0;
+        let started = Instant::now();
+        let result = ollama
+            .chat_stream("m", &[ChatMessage::user("hi")], |_| words += 1)
+            .await;
+        assert!(timed_out(&result), "{:?}", result.err());
+        assert!(words > 0);
+        assert!(started.elapsed() < Duration::from_secs(4));
+    }
+
+    #[tokio::test]
+    async fn the_timeout_message_is_short_and_plain() {
+        let (mut ollama, _hold) = stub(Stub::Silent);
+        ollama.chat_idle_timeout = Duration::from_millis(100);
+        let err = ollama
+            .chat_stream("m", &[ChatMessage::user("hi")], |_| {})
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(
+            format!("{err:#}"),
+            "The model took too long to answer. Try asking again."
+        );
+    }
+
+    #[tokio::test]
+    async fn chat_stream_reports_why_the_model_stopped() {
+        let (ollama, _hold) = stub(Stub::ThenEnds(&[
+            WORD,
+            r#"{"message":{"role":"assistant","content":""},"done":true,"done_reason":"length","eval_count":160}"#,
+        ]));
+        let reply = ollama
+            .chat_stream("m", &[ChatMessage::user("hi")], |_| {})
+            .await
+            .unwrap();
+        assert_eq!(reply.text, "Salt ");
+        assert_eq!(reply.done_reason.as_deref(), Some("length"));
+        assert_eq!(reply.stats.stop_reason, "length");
+        assert_eq!(reply.stats.reply_tokens, 160);
+
+        let (ollama, _hold) = stub(Stub::ThenEnds(&[WORD]));
+        let reply = ollama
+            .chat_stream("m", &[ChatMessage::user("hi")], |_| {})
+            .await
+            .unwrap();
+        assert_eq!(reply.done_reason, None);
+    }
 }

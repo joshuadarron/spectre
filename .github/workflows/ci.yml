@@ -6,9 +6,15 @@ on:
     paths-ignore: ["site/**", "**.md"]
   pull_request:
     paths-ignore: ["site/**", "**.md"]
+  # The release workflow calls this one and will not build an installer
+  # until it has passed.
+  workflow_call:
 
+# When called from another workflow, github.workflow is the caller's name, so
+# a release's test run and a push's test run on the same ref do not cancel
+# each other.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,7 +27,14 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # The CPU baseline file is part of the key because cargo does not rebuild
+      # whisper.cpp when only that file changes, and a cached build from
+      # before a change would carry the old instruction set.
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('scripts/whisper-cpu-baseline.cmake') }}
+      # Cargo.toml is the one version; package.json must agree with it.
+      - run: ./scripts/check-version.ps1
       - run: pnpm install --frozen-lockfile
       # whisper.cpp's bindings are generated at build time and need libclang.
       - run: ./scripts/fetch-libclang.ps1
@@ -30,3 +43,6 @@ jobs:
       # The app embeds the built front end, so it has to exist before cargo runs.
       - run: pnpm build
       - run: cargo test --workspace
+      # The tests just built whisper.cpp the way a release does; fail here,
+      # not at release time, if the fixed CPU baseline stopped reaching it.
+      - run: ./scripts/check-whisper-cpu-baseline.ps1 -BuildDir target/debug/build

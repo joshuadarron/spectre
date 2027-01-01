@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::game::{DefaultSource, GameProfile};
-use crate::kb::store::SourceRow;
+use crate::kb::store::{SourceRow, Store};
 use crate::kb::{Document, Ingested, KnowledgeBase, Section};
 
 /// Metadata a person can attach when adding a source. Anything left empty is
@@ -71,6 +71,62 @@ impl SyncReport {
             self.failed.len()
         )
     }
+}
+
+/// The largest share of a collection's stored sources that one sync may
+/// remove because the listing no longer names them. A listing cut short
+/// looks the same as a site that deleted most of its pages, and only the
+/// second should cost the stored copy.
+const MAX_REMOVED_PERCENT: usize = 20;
+
+/// Removes the stored sources of a collection that are gone from it.
+///
+/// This is the only step of a sync that deletes, so it has preconditions of
+/// its own: the listing must name at least one source, and what it leaves
+/// out must be a small share of what is stored. When the share is too large
+/// nothing is removed and the report says so. Sources the profile excludes
+/// by title are removed regardless, since that does not rest on the listing.
+pub(crate) fn reconcile(
+    store: &Store,
+    origin: &str,
+    live: &[String],
+    exclude_titles: &[String],
+    report: &mut SyncReport,
+) -> Result<()> {
+    if live.is_empty() {
+        bail!("{origin} listed nothing, so nothing stored from it was removed");
+    }
+    let stored = store.sources_by_origin(origin)?;
+    let (excluded, kept): (Vec<&SourceRow>, Vec<&SourceRow>) = stored
+        .iter()
+        .partition(|source| exclude_titles.contains(&source.title));
+    let gone: Vec<&SourceRow> = kept
+        .into_iter()
+        .filter(|source| !live.contains(&source.uri))
+        .collect();
+    // One source may always go, or a small collection could never shrink.
+    let allowed = (stored.len() * MAX_REMOVED_PERCENT / 100).max(1);
+    let removable = if gone.len() > allowed {
+        report.failed.push((
+            origin.to_string(),
+            format!(
+                "{} of {} stored sources are missing from the listing, which is more than one \
+                 sync removes. Nothing was removed. If they really are gone, remove them from \
+                 the source list.",
+                gone.len(),
+                stored.len()
+            ),
+        ));
+        Vec::new()
+    } else {
+        gone
+    };
+    for source in excluded.into_iter().chain(removable) {
+        store.remove_source(source.id)?;
+        report.removed += 1;
+    }
+    store.prune_skipped(origin, live)?;
+    Ok(())
 }
 
 pub fn http_client() -> Result<reqwest::Client> {
@@ -257,6 +313,32 @@ fn extract_file(profile: &GameProfile, path: &Path, options: &AddOptions) -> Res
     ))
 }
 
+/// Adding a source that is already stored changes only what the caller
+/// spelled out: anything left to be inferred keeps its stored value, so a
+/// correction made earlier is not undone by adding the source again.
+fn keep_stored_metadata(
+    kb: &KnowledgeBase,
+    options: &AddOptions,
+    document: &mut Document,
+) -> Result<()> {
+    let Some(stored) = kb.store.source_by_uri(&document.uri)? else {
+        return Ok(());
+    };
+    if options.authority.is_none() {
+        document.authority = stored.authority;
+    }
+    if options.category.is_none() && stored.category.is_some() {
+        document.category = stored.category;
+    }
+    if options.game_version.is_none() && stored.game_version.is_some() {
+        document.game_version = stored.game_version;
+    }
+    if options.published_at.is_none() && stored.published_at.is_some() {
+        document.published_at = stored.published_at;
+    }
+    Ok(())
+}
+
 /// Adds one source: a web address, a YouTube video, or a local file.
 pub async fn add(
     kb: &KnowledgeBase,
@@ -265,11 +347,12 @@ pub async fn add(
     options: &AddOptions,
 ) -> Result<(Document, Ingested)> {
     validate(options, profile)?;
-    let document = if target.starts_with("http://") || target.starts_with("https://") {
+    let mut document = if target.starts_with("http://") || target.starts_with("https://") {
         extract_url(profile, &http_client()?, target, options).await?
     } else {
         extract_file(profile, Path::new(target), options)?
     };
+    keep_stored_metadata(kb, options, &mut document)?;
     let outcome = kb.ingest(&document).await?;
     Ok((document, outcome))
 }
@@ -293,7 +376,7 @@ pub async fn add_note(
         .collect();
     let first_line = text.lines().next().unwrap_or_default();
     let title: String = first_line.chars().take(60).collect();
-    let document = document(
+    let mut document = document(
         profile,
         options,
         format!("note:{digest}"),
@@ -306,6 +389,7 @@ pub async fn add_note(
             text: text.to_string(),
         }],
     );
+    keep_stored_metadata(kb, options, &mut document)?;
     let outcome = kb.ingest(&document).await?;
     Ok((document, outcome))
 }
@@ -418,4 +502,134 @@ pub async fn sync_defaults(
         }
     }
     Ok(total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kb::testing::{page, TempKb};
+
+    const WIKI: &str = "https://wiki.example/api.php";
+
+    fn wiki_with_pages(count: usize) -> (TempKb, Vec<String>) {
+        let kb = TempKb::new("model-a");
+        let mut uris = Vec::new();
+        for index in 0..count {
+            let uri = format!("https://wiki.example/wiki/Page_{index}");
+            let mut document = page(&uri, &format!("Page {index}"), &format!("Text {index}."));
+            document.origin = Some(WIKI.into());
+            document.revision = Some("1".into());
+            kb.seed(&document);
+            uris.push(uri);
+        }
+        (kb, uris)
+    }
+
+    #[test]
+    fn adding_a_stored_source_again_keeps_the_metadata_it_was_given() {
+        let profile =
+            GameProfile::parse(include_str!("../../../../games/phasmophobia.toml")).unwrap();
+        let kb = TempKb::new("model-a");
+        let path = kb.dir().join("notes.txt");
+        std::fs::write(&path, "Demons can hunt early.").unwrap();
+        let target = path.to_string_lossy().into_owned();
+
+        // Added once with corrections.
+        let mut first = extract_file(&profile, &path, &AddOptions::default()).unwrap();
+        first.authority = "official".into();
+        first.category = Some("ghosts".into());
+        first.game_version = Some("0.9.0".into());
+        kb.seed(&first);
+
+        let run = |options: AddOptions| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(add(&kb, &profile, &target, &options))
+                .unwrap()
+                .1
+        };
+        assert_eq!(run(AddOptions::default()), Ingested::Unchanged);
+        let stored = kb.store.source_by_uri(&first.uri).unwrap().unwrap();
+        assert_eq!(stored.authority, "official");
+        assert_eq!(stored.category.as_deref(), Some("ghosts"));
+        assert_eq!(stored.game_version.as_deref(), Some("0.9.0"));
+
+        // Only the field that was spelled out changes.
+        let outcome = run(AddOptions {
+            authority: Some("community".into()),
+            ..AddOptions::default()
+        });
+        assert_eq!(outcome, Ingested::Updated { chunks: 0 });
+        let stored = kb.store.source_by_uri(&first.uri).unwrap().unwrap();
+        assert_eq!(stored.authority, "community");
+        assert_eq!(stored.category.as_deref(), Some("ghosts"));
+        assert_eq!(stored.game_version.as_deref(), Some("0.9.0"));
+    }
+
+    #[test]
+    fn an_empty_listing_removes_nothing() {
+        let (kb, _) = wiki_with_pages(6);
+        let mut report = SyncReport::default();
+        let outcome = reconcile(&kb.store, WIKI, &[], &[], &mut report);
+        assert!(outcome.is_err());
+        assert_eq!(report.removed, 0);
+        assert_eq!(kb.store.sources_by_origin(WIKI).unwrap().len(), 6);
+    }
+
+    #[test]
+    fn a_listing_cut_short_removes_nothing_and_is_reported() {
+        let (kb, uris) = wiki_with_pages(10);
+        let mut report = SyncReport::default();
+        // Only the first batch arrived: seven of ten pages look deleted.
+        reconcile(&kb.store, WIKI, &uris[..3], &[], &mut report).unwrap();
+        assert_eq!(report.removed, 0);
+        assert_eq!(report.failed.len(), 1);
+        assert!(
+            report.failed[0].1.contains("7 of 10"),
+            "{}",
+            report.failed[0].1
+        );
+        assert_eq!(kb.store.sources_by_origin(WIKI).unwrap().len(), 10);
+    }
+
+    #[test]
+    fn a_few_deleted_pages_and_excluded_titles_are_removed() {
+        let (kb, uris) = wiki_with_pages(10);
+        let mut report = SyncReport::default();
+        // Two pages deleted upstream (the cap for ten), one excluded by the profile.
+        reconcile(
+            &kb.store,
+            WIKI,
+            &uris[..8],
+            &["Page 0".to_string()],
+            &mut report,
+        )
+        .unwrap();
+        assert_eq!(report.removed, 3);
+        assert!(report.failed.is_empty());
+        let left: Vec<String> = kb
+            .store
+            .sources_by_origin(WIKI)
+            .unwrap()
+            .into_iter()
+            .map(|source| source.title)
+            .collect();
+        assert_eq!(left.len(), 7);
+        assert!(!left.contains(&"Page 0".to_string()));
+        assert!(!left.contains(&"Page 9".to_string()));
+    }
+
+    #[test]
+    fn another_collection_is_left_alone() {
+        let (kb, uris) = wiki_with_pages(3);
+        let mut other = page("https://steam.example/1", "Patch", "Notes.");
+        other.origin = Some("steam-news:1".into());
+        kb.seed(&other);
+        let mut report = SyncReport::default();
+        reconcile(&kb.store, WIKI, &uris[..2], &[], &mut report).unwrap();
+        assert_eq!(report.removed, 1);
+        assert_eq!(kb.store.sources_by_origin("steam-news:1").unwrap().len(), 1);
+    }
 }

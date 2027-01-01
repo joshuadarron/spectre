@@ -73,8 +73,12 @@ The installer for Windows is on the [landing page](https://joshuadarron.github.i
 and under [Releases](https://github.com/joshuadarron/spectre/releases/latest). Nothing else
 needs installing: run `SPECTRE-setup.exe` and SPECTRE opens and sets itself up. If the
 computer has no [Ollama](https://ollama.com), setup downloads its own copy into
-`%APPDATA%\spectre\ollama` and runs it only while SPECTRE is running. The first setup
-downloads about 6 GB. When it finishes, SPECTRE is set to start with the game.
+`%APPDATA%\spectre\ollama` and runs it only while SPECTRE is running: that copy ends
+when SPECTRE does, however SPECTRE ends. The download is checked against a pinned
+SHA-256 before it is unpacked, and an interrupted download carries on from where it
+stopped. The first setup downloads about 9 GB. When it finishes, SPECTRE is set to
+start with the game. That choice is saved in the settings and put back each time
+SPECTRE starts, so an update does not undo it.
 
 ## How it works
 
@@ -111,7 +115,9 @@ Everything they share lives in `crates/spectre-core`.
 
 ## Requirements
 
-- Windows 10 or 11
+- Windows 10 or 11, 64-bit
+- A processor with AVX2. The bundled speech recognition is built for it and does
+  not run without it.
 - To build: Rust, Node.js with pnpm, the Visual Studio C++ build tools, CMake,
   and libclang (see below)
 
@@ -132,11 +138,15 @@ libclang. `fetch-libclang.ps1` downloads that one library into `.tools/`
 
 ## Releasing
 
-1. Set the new version in `Cargo.toml` (`[workspace.package]`), `src-tauri/tauri.conf.json`
-   and `package.json`, and commit.
+1. Set the new version in `Cargo.toml` (`[workspace.package]`) and `package.json`, and
+   commit. It lives in those two files only: Tauri reads it from `Cargo.toml`, and
+   `./scripts/check-version.ps1` fails if the Tauri configuration file states one too.
 2. Tag it and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
-The `Release` workflow builds the installer on a Windows runner and publishes it as a GitHub
+The `Release` workflow first runs the same tests as CI and checks that the tag matches
+the version (`scripts/check-version.ps1`). Only then does it build the installer on a
+Windows runner, check that whisper.cpp was built for the fixed CPU baseline (AVX2, no
+AVX-512, `scripts/check-whisper-cpu-baseline.ps1`) and publish it as a GitHub
 release with a checksum. The landing page (`site/`, published to GitHub Pages by the
 `Landing page` workflow) links to the latest release, so it needs no change. Running the
 `Release` workflow by hand builds an installer without publishing it.
@@ -153,7 +163,7 @@ pre-release experiment.
 ./target/release/spectre-kb setup
 ```
 
-This downloads the language model (`qwen3.5:4b`) and embedding model
+This downloads the language model (`gemma4:e4b`) and embedding model
 (`nomic-embed-text`) through Ollama, downloads the whisper speech model, and
 imports the Phasmophobia wiki and the developer's Steam announcements. It is a
 few gigabytes the first time. `spectre-kb status` shows what is in place.
@@ -171,6 +181,11 @@ From then on SPECTRE appears when Phasmophobia starts and leaves when it exits.
 - **Hold F9** and ask a question; release to send. (Toggle mode, where you
   press once and it stops when you stop talking, is in settings.)
 - **F10** hides or shows the overlay.
+- Pressing the talk key while an answer is being written normally does nothing.
+  If the answer has shown nothing for 30 seconds, or has stopped part way for 8
+  seconds, a new press gives it up and records your next question.
+- A model reply that stalls is ended for you: after 60 seconds with nothing
+  new, or 120 seconds in all, SPECTRE says the model took too long.
 - The tray icon opens settings or quits SPECTRE for the rest of the game
   session.
 
@@ -251,7 +266,16 @@ knowledge base file.
   investigation, along with other things you say you got done. "What do we have so far?" gives a
   checklist, and "what should I test next?" the next evidence to check. It is saved in
   `%APPDATA%\spectre\progress`, so it survives a restart; after a break SPECTRE asks whether it
-  still stands. "New contract" clears it, and it is forgotten after six hours.
+  still stands. It is forgotten after six hours.
+  - Evidence is noted only from a plain report. A question ("could it be a demon with
+    freezing?") is answered and never changes what is noted.
+  - Every change is announced at the start of the reply: "Noted: Freezing Temperatures.",
+    "Ruled out: Spirit Box."
+  - If SPECTRE hears an evidence name but not whether you found it, it asks a short
+    question and notes nothing until you answer.
+  - "Undo" or "scratch that" takes back the last change, a cleared memory included.
+  - A new investigation starts only when you say so plainly ("new contract", "we're
+    starting over"). The same words inside a question or a longer remark clear nothing.
 
 ## Trace
 
@@ -317,7 +341,9 @@ be deleted.
 
 Data lives in `%APPDATA%\spectre`: `settings.json`, `kb\<game>.sqlite`,
 `models\`, `install-id` (your random install id) and `outbox.sqlite` (anything
-waiting to be sent). `spectre-kb telemetry status` shows whether sharing is on,
+waiting to be sent). The queue holds at most 10,000 items or 25 MB for each of the
+two services (20,000 items or 50 MB in all) and drops the oldest beyond
+that. `spectre-kb telemetry status` shows whether sharing is on,
 your install id and how much is queued.
 
 ## Development
