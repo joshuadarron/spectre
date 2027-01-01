@@ -1,5 +1,5 @@
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   api,
   describeSync,
@@ -8,13 +8,14 @@ import {
   type AnswerSource,
   type AppInfo,
   type Settings as SettingsData,
-  type SetupStatus,
   type Theme,
 } from "../lib/api";
 import { applyTheme, themeFrom } from "../lib/theme";
 import { acceleratorFor } from "./hotkey";
 import { KnowledgePanel } from "./KnowledgePanel";
 import { ConsentScreen, PrivacyPanel } from "./Privacy";
+import { missingFromWiki, needsReindex, shouldRunSetup, type SetupState } from "./setup";
+import { recordSharing, savedNoNotice } from "./sharing";
 import { Button, Field, FeedbackLine, Section, Select, TextInput, type Feedback } from "./ui";
 
 /** The Appearance choices, in the order they are offered. */
@@ -89,16 +90,25 @@ function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail?:
   );
 }
 
+/**
+ * Whether setup was offered since this window was opened. Kept outside the
+ * Setup tab, which is taken down whenever another tab is shown: coming back
+ * to it must not count as opening the window again.
+ */
+let hasOfferedSetup = false;
+
 function SetupPanel({ settings, info }: { settings: SettingsData; info: AppInfo }) {
-  const [status, setStatus] = useState<SetupStatus | null>(null);
+  const [status, setStatus] = useState<SetupState | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [running, setRunning] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [autostart, setAutostart] = useState<boolean | null>(null);
   const progress = useProgress();
 
   const refresh = useCallback(async () => {
     try {
-      setStatus(await api.setupStatus());
+      // The backend sends more than the base type names: see SetupState.
+      setStatus((await api.setupStatus()) as SetupState);
       setAutostart(await api.autostartEnabled());
     } catch (error) {
       setFeedback({ kind: "error", text: errorText(error) });
@@ -114,6 +124,8 @@ function SetupPanel({ settings, info }: { settings: SettingsData; info: AppInfo 
       text: "Setting up. The first run downloads several gigabytes, so it can take a while. You can leave this window open and do something else.",
     });
     try {
+      // The backend runs setup once at a time: when it is already running,
+      // this waits for that run and gets its result.
       const report = await api.runSetup();
       const failed = report.failed.map(([title, reason]) => `${title}: ${reason}`).join(" ");
       setFeedback(
@@ -131,20 +143,42 @@ function SetupPanel({ settings, info }: { settings: SettingsData; info: AppInfo 
 
   // Anything missing is fetched without being asked for, once per time
   // the window is opened: a new install sets itself up, and a later visit
-  // with Ollama stopped just starts it again.
-  const [offered, setOffered] = useState(false);
+  // with Ollama stopped just starts it again. Setup that is already running
+  // (this tab was left and come back to, or the window was reopened) is
+  // joined, so the tab shows the run instead of looking idle.
+  const hasChecked = useRef(false);
   useEffect(() => {
-    if (status === null || offered) return;
-    setOffered(true);
-    const ready =
-      status.ollama_reachable &&
-      status.chat_model_ready &&
-      status.embedding_model_ready &&
-      status.whisper_model_ready &&
-      status.kb_chunks > 0;
-    if (!ready) void runSetup();
+    if (status === null || hasChecked.current) return;
+    hasChecked.current = true;
+    const isRunning = shouldRunSetup(status, hasOfferedSetup);
+    hasOfferedSetup = true;
+    if (isRunning) void runSetup();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, offered]);
+  }, [status]);
+
+  // The fix for an incomplete wiki import is the same sync the Knowledge
+  // tab offers.
+  const syncWiki = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setFeedback({ kind: "busy", text: "Syncing the wiki and official patch notes…" });
+    try {
+      const report = await api.syncSources();
+      const failed = report.failed.map(([title, reason]) => `${title}: ${reason}`).join(" ");
+      setFeedback(
+        report.failed.length > 0
+          ? { kind: "error", text: `${describeSync(report)} ${failed}` }
+          : { kind: "ok", text: describeSync(report) },
+      );
+    } catch (error) {
+      setFeedback({ kind: "error", text: errorText(error) });
+    } finally {
+      setSyncing(false);
+      await refresh();
+    }
+  };
+  const missingGhosts = status === null ? null : missingFromWiki(status);
+  const busy = running || syncing;
 
   const toggleAutostart = async (enabled: boolean) => {
     try {
@@ -174,17 +208,42 @@ function SetupPanel({ settings, info }: { settings: SettingsData; info: AppInfo 
               label={`${info.game} knowledge base`}
               detail={`${status.kb_sources} sources, ${status.kb_chunks} passages`}
             />
+            {needsReindex(status) && (
+              <StatusRow
+                ok={false}
+                label="Knowledge base index"
+                detail="The knowledge base needs re-indexing for the embedding model in use. Run setup to do it."
+              />
+            )}
+            {missingGhosts !== null && (
+              <StatusRow
+                ok={false}
+                label="Wiki import"
+                detail={
+                  missingGhosts.length > 0
+                    ? `The wiki import is incomplete. Missing: ${missingGhosts.join(", ")}. Sync the wiki to fetch them.`
+                    : "The wiki import is incomplete. Sync the wiki to finish it."
+                }
+              />
+            )}
           </ul>
         )}
         <div className="flex items-center gap-3">
-          <Button variant="primary" onClick={runSetup} disabled={running}>
+          <Button variant="primary" onClick={runSetup} disabled={busy}>
             {running ? "Setting up…" : "Run setup"}
           </Button>
-          <Button onClick={refresh} disabled={running}>
+          <Button onClick={refresh} disabled={busy}>
             Check again
           </Button>
+          {missingGhosts !== null && (
+            <Button onClick={syncWiki} disabled={busy}>
+              {syncing ? "Syncing…" : "Sync wiki and patch notes"}
+            </Button>
+          )}
         </div>
-        {running && progress && <p className="truncate font-mono text-[11.5px] text-dim">{progress}</p>}
+        {busy && (progress ?? status?.setup_progress) && (
+          <p className="truncate font-mono text-[11.5px] text-dim">{progress ?? status?.setup_progress}</p>
+        )}
         <FeedbackLine feedback={feedback} />
       </Section>
 
@@ -353,7 +412,7 @@ function AiPanel({ settings, update, info }: { settings: SettingsData; update: U
         </Field>
         <Field
           label="Embedding model"
-          hint="Changing this needs the knowledge base re-embedded: run `spectre-kb reindex`."
+          hint="Changing this needs the knowledge base re-embedded. Save, then run setup again, which does it."
         >
           <TextInput
             value={settings.embedding_model}
@@ -522,6 +581,7 @@ export function Settings() {
   const [saved, setSaved] = useState<SettingsData | null>(null);
   const [draft, setDraft] = useState<SettingsData | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  const [consentNotice, setConsentNotice] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([api.appInfo(), api.getSettings()]).then(
@@ -564,16 +624,27 @@ export function Settings() {
   // The sharing choice is saved the moment it is made, apart from the rest
   // of the form, so both copies of the settings take the new value and the
   // form does not look edited because of it.
-  const answerSharing = async (isSharing: boolean): Promise<void> => {
-    const updated = await api.setSharing(isSharing);
-    setSaved({ ...saved, share_usage: updated.share_usage });
-    setDraft({ ...draft, share_usage: updated.share_usage });
+  // A "no" that was saved but came with an error (what was waiting to be
+  // sent could not be discarded) still counts as answered; the error comes
+  // back as a notice for whoever asked.
+  const answerSharing = async (isSharing: boolean): Promise<string | null> => {
+    const outcome = await recordSharing(isSharing, api);
+    setSaved({ ...saved, share_usage: outcome.share_usage });
+    setDraft({ ...draft, share_usage: outcome.share_usage });
+    return outcome.notice;
   };
 
   // Asked before anything else is shown, and again on every launch until
   // it has been answered. Nothing is sent while it is unanswered.
   if (saved.share_usage === null) {
-    return <ConsentScreen onAnswer={answerSharing} />;
+    // The screen closes once the answer is saved, so a notice about it is
+    // shown in the window that takes its place.
+    const answerConsent = async (isSharing: boolean): Promise<string | null> => {
+      const notice = await answerSharing(isSharing);
+      setConsentNotice(notice);
+      return notice;
+    };
+    return <ConsentScreen onAnswer={answerConsent} />;
   }
 
   return (
@@ -607,6 +678,14 @@ export function Settings() {
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 overflow-y-auto p-6">
           <div className="mx-auto max-w-2xl">
+            {consentNotice !== null && (
+              <div className="mb-4 flex items-start gap-3 rounded-xl border border-line bg-panel p-4">
+                <p role="alert" className="flex-1 text-[12px] leading-relaxed text-warn">
+                  {savedNoNotice(consentNotice)}
+                </p>
+                <Button onClick={() => setConsentNotice(null)}>Dismiss</Button>
+              </div>
+            )}
             {tab === "Setup" && <SetupPanel settings={saved} info={info} />}
             {tab === "Voice" && <VoicePanel settings={draft} update={update} />}
             {tab === "AI" && <AiPanel settings={draft} update={update} info={info} />}

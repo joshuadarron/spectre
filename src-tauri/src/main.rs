@@ -23,7 +23,7 @@ use anyhow::{Context, Result};
 use serde_json::json;
 use spectre_core::process::ProcessWatcher;
 use spectre_core::settings::Settings;
-use spectre_core::{game, setup, telemetry};
+use spectre_core::{autostart, game, setup, telemetry};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent};
@@ -57,6 +57,38 @@ impl Launch {
             }
         }
         launch
+    }
+}
+
+/// Whether a second launch should put the settings window in front.
+///
+/// It should whenever the first launch would have: when settings were asked
+/// for, when there is no game to assist with, and when SPECTRE was started
+/// by hand (the watcher always names the game), so that the Start menu
+/// shortcut never does nothing visible.
+fn second_launch_shows_settings(second: &Launch, assistant_running: bool) -> bool {
+    second.mode == Mode::SettingsOnly
+        || !assistant_running
+        || (second.game.is_none() && second.ask.is_none())
+}
+
+/// Puts "start with the game" back the way the player chose it. An update
+/// stops the watcher and an uninstall removes its sign-in entry; neither is
+/// the player's choice, which is kept in the settings.
+fn repair_autostart(settings: &mut Settings) {
+    // A development build or a scratch data folder must not take over the
+    // sign-in entry of the installed program.
+    if cfg!(debug_assertions) || std::env::var_os("SPECTRE_DATA_DIR").is_some() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let watcher = autostart::watcher_beside(&exe);
+    // Best effort: failing here must not keep SPECTRE from starting.
+    if let Ok(Some(choice)) = autostart::reconcile(settings.start_with_game, &watcher) {
+        settings.start_with_game = Some(choice);
+        let _ = settings.save();
     }
 }
 
@@ -167,6 +199,9 @@ fn start_assistant(app: &AppHandle, game_check: bool) -> Result<bool> {
 
 fn setup_app(app: &AppHandle, launch: &Launch) -> Result<bool> {
     let mut settings = Settings::load()?;
+    // Before the game from the command line is applied: this may save the
+    // settings, and that game is for this run only.
+    repair_autostart(&mut settings);
     if let Some(game) = &launch.game {
         settings.game = game.clone();
     }
@@ -213,24 +248,26 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // `args` are the second launch's, program name first.
             let second = Launch::from_args(args.into_iter().skip(1));
-            if second.mode == Mode::SettingsOnly {
+            // This process may be showing only the settings window. A
+            // second launch that asked for the assistant makes it become
+            // one here instead of leaving the player with no overlay.
+            let assistant_running = second.mode == Mode::Assistant
+                && match start_assistant(app, second.game_check) {
+                    Ok(running) => running,
+                    Err(err) => {
+                        app.dialog()
+                            .message(format!("SPECTRE could not start the overlay.\n\n{err:#}"))
+                            .kind(MessageDialogKind::Error)
+                            .title("SPECTRE")
+                            .show(|_| {});
+                        return;
+                    }
+                };
+            if second_launch_shows_settings(&second, assistant_running) {
                 let _ = overlay::open_settings(app);
-                return;
             }
-            // This process may be showing only the settings window. The
-            // second launch asked for the assistant, so become it here
-            // instead of leaving the player with no overlay.
-            match start_assistant(app, second.game_check) {
-                Ok(true) => {}
-                Ok(false) => return,
-                Err(err) => {
-                    app.dialog()
-                        .message(format!("SPECTRE could not start the overlay.\n\n{err:#}"))
-                        .kind(MessageDialogKind::Error)
-                        .title("SPECTRE")
-                        .show(|_| {});
-                    return;
-                }
+            if !assistant_running {
+                return;
             }
             if let Some(question) = second.ask {
                 ask_in_overlay(app, question);
@@ -288,4 +325,63 @@ fn main() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn launch(args: &[&str]) -> Launch {
+        Launch::from_args(args.iter().map(|arg| arg.to_string()))
+    }
+
+    #[test]
+    fn a_second_launch_by_hand_shows_the_settings_window() {
+        // From the Start menu, with no game open and with the assistant up.
+        assert!(second_launch_shows_settings(&launch(&[]), false));
+        assert!(second_launch_shows_settings(&launch(&[]), true));
+        assert!(second_launch_shows_settings(
+            &launch(&["--settings"]),
+            false
+        ));
+        // The game went away before the watcher's launch arrived: as on a
+        // first launch, settings rather than nothing.
+        assert!(second_launch_shows_settings(
+            &launch(&["--game", "phasmophobia"]),
+            false
+        ));
+    }
+
+    #[test]
+    fn a_second_launch_for_the_game_or_a_question_leaves_settings_alone() {
+        assert!(!second_launch_shows_settings(
+            &launch(&["--game", "phasmophobia"]),
+            true
+        ));
+        assert!(!second_launch_shows_settings(
+            &launch(&["--ask", "what ghost is it"]),
+            true
+        ));
+    }
+
+    /// The installer cannot be run in a test, so this checks its script:
+    /// the data folder's path must reach PowerShell through the
+    /// environment, never pasted into the command, where an apostrophe in
+    /// the user's name would end the quoted string.
+    #[test]
+    fn the_uninstall_hook_does_not_paste_the_profile_path_into_powershell() {
+        let hooks = include_str!("../installer-hooks.nsh");
+        let powershell: Vec<&str> = hooks
+            .lines()
+            .filter(|line| line.contains("powershell"))
+            .collect();
+        assert!(!powershell.is_empty());
+        for line in powershell {
+            assert!(line.contains("$$env:APPDATA"), "{line}");
+            assert!(
+                !line.replace("$$env:APPDATA", "").contains("$APPDATA"),
+                "{line}"
+            );
+        }
+    }
 }

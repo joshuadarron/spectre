@@ -18,8 +18,19 @@ const TRACES_PER_PASS: usize = 25;
 pub struct Pass {
     /// Items delivered and deleted.
     pub delivered: usize,
-    /// True when a sink could not be reached, so the next pass should wait.
+    /// True when a sink could not be reached, so the next pass to that
+    /// sink should wait.
     pub is_unreachable: bool,
+}
+
+impl Pass {
+    /// This pass and `other` counted as one.
+    pub fn and(self, other: Pass) -> Pass {
+        Pass {
+            delivered: self.delivered + other.delivered,
+            is_unreachable: self.is_unreachable || other.is_unreachable,
+        }
+    }
 }
 
 /// The current time as the sinks want it: RFC 3339, UTC.
@@ -27,7 +38,9 @@ pub fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
-/// Sends what is queued, oldest first, deleting what is delivered.
+/// Sends what is queued for `sink`, oldest first, deleting what is
+/// delivered. Each sink is drained on its own, so one that cannot be
+/// reached costs the other nothing.
 ///
 /// `may_send` is asked before every request, so that switching sharing off
 /// stops a pass that is already under way.
@@ -35,11 +48,14 @@ pub async fn drain(
     outbox: &Outbox,
     config: &Config,
     transport: &impl Transport,
+    sink: Sink,
     may_send: impl Fn() -> bool,
 ) -> Result<Pass> {
     let mut pass = Pass::default();
-    drain_posthog(outbox, config, transport, &may_send, &mut pass).await?;
-    drain_eval(outbox, config, transport, &may_send, &mut pass).await?;
+    match sink {
+        Sink::PostHog => drain_posthog(outbox, config, transport, &may_send, &mut pass).await?,
+        Sink::Eval => drain_eval(outbox, config, transport, &may_send, &mut pass).await?,
+    }
     Ok(pass)
 }
 

@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS sources (
     retrieved_at TEXT NOT NULL,
     content_hash TEXT NOT NULL,
     origin       TEXT,
-    revision     TEXT
+    revision     TEXT,
+    body_hash    TEXT
 );
 CREATE INDEX IF NOT EXISTS sources_hash ON sources(content_hash);
 CREATE INDEX IF NOT EXISTS sources_origin ON sources(origin);
@@ -53,7 +54,84 @@ CREATE TABLE IF NOT EXISTS facts (
     subject   TEXT NOT NULL,
     value     TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS skipped (
+    uri      TEXT PRIMARY KEY,
+    origin   TEXT,
+    revision TEXT NOT NULL,
+    outcome  TEXT NOT NULL,
+    twin     TEXT,
+    twin_hash TEXT
+);
+CREATE TABLE IF NOT EXISTS listed_entities (
+    origin    TEXT NOT NULL,
+    kind      TEXT NOT NULL,
+    subject   TEXT NOT NULL,
+    listed_at TEXT NOT NULL,
+    PRIMARY KEY (origin, kind, subject)
+);
 ";
+
+/// Brings a database made by an earlier version up to [`SCHEMA`], then adds
+/// what depends on the newer columns.
+fn prepare(conn: &Connection) -> Result<()> {
+    conn.execute_batch(SCHEMA)?;
+    let has_body_hash = conn
+        .prepare("SELECT 1 FROM pragma_table_info('sources') WHERE name = 'body_hash'")?
+        .exists([])?;
+    if !has_body_hash {
+        conn.execute_batch("ALTER TABLE sources ADD COLUMN body_hash TEXT")?;
+    }
+    conn.execute_batch("CREATE INDEX IF NOT EXISTS sources_body ON sources(body_hash)")?;
+    Ok(())
+}
+
+/// A page that was read at `revision` and not stored, so the next sync need
+/// not read it again until it is edited.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Skipped {
+    pub revision: String,
+    /// "empty" or "duplicate".
+    pub outcome: String,
+    /// For a duplicate, the address of the source holding the same content.
+    pub twin: Option<String>,
+    /// The twin's content hash when the page was skipped. Once the twin is
+    /// edited the two may no longer say the same thing.
+    pub twin_hash: Option<String>,
+}
+
+/// The entities a collection listed at its last sync, set against the ones
+/// the knowledge base holds facts for.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct EntityCompleteness {
+    /// Every entity the collection's entity category listed at the last
+    /// sync. Empty when no listing has ever been recorded.
+    pub listed: Vec<String>,
+    /// Every entity with at least one stored fact of the kind asked about.
+    pub stored: Vec<String>,
+    /// Listed entities whose page is stored but yielded no fact.
+    pub without_facts: Vec<String>,
+    /// Listed entities whose page is not stored at all.
+    pub not_imported: Vec<String>,
+    /// When the listing was recorded.
+    pub listed_at: Option<String>,
+}
+
+impl EntityCompleteness {
+    /// Listed entities with no stored fact, for either reason.
+    pub fn missing(&self) -> Vec<String> {
+        self.listed
+            .iter()
+            .filter(|entity| !self.stored.contains(entity))
+            .cloned()
+            .collect()
+    }
+
+    /// True only when a listing was recorded and every listed entity has
+    /// facts. An unknown listing is not a complete one.
+    pub fn is_complete(&self) -> bool {
+        !self.listed.is_empty() && self.missing().is_empty()
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SourceRow {
@@ -118,7 +196,7 @@ impl Store {
             .with_context(|| format!("opening knowledge base {}", path.display()))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
-        conn.execute_batch(SCHEMA)?;
+        prepare(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -128,7 +206,7 @@ impl Store {
     pub fn in_memory() -> Result<Self> {
         let conn = Connection::open_in_memory()?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
-        conn.execute_batch(SCHEMA)?;
+        prepare(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -182,16 +260,26 @@ impl Store {
             .optional()?)
     }
 
-    /// A source with identical content under a different address, if any.
-    pub fn source_by_hash(&self, hash: &str, other_than_uri: &str) -> Result<Option<SourceRow>> {
+    /// A source with the same content under a different address, if any.
+    ///
+    /// The body hash ignores titles and headings, which for files come from
+    /// the file name. The whole-document hash is still compared because
+    /// sources stored by earlier versions have no body hash.
+    pub fn duplicate_of(
+        &self,
+        content_hash: &str,
+        body_hash: &str,
+        other_than_uri: &str,
+    ) -> Result<Option<SourceRow>> {
         Ok(self
             .conn()
             .query_row(
                 &format!(
                     "SELECT {SOURCE_COLUMNS} FROM sources s
-                     WHERE s.content_hash = ?1 AND s.uri <> ?2 LIMIT 1"
+                     WHERE (s.body_hash = ?2 OR s.content_hash = ?1) AND s.uri <> ?3
+                     ORDER BY s.id LIMIT 1"
                 ),
-                [hash, other_than_uri],
+                [content_hash, body_hash, other_than_uri],
                 |row| source_from_row(row, 0),
             )
             .optional()?)
@@ -224,12 +312,187 @@ impl Store {
         Ok(())
     }
 
+    /// Saves the metadata of a document whose content is already stored, so
+    /// a new revision marker or a corrected authority, category or version
+    /// is kept without embedding the same text again. A field the document
+    /// leaves empty keeps its stored value: reading a source again must not
+    /// erase what was set when it was added.
+    pub fn update_metadata(
+        &self,
+        id: i64,
+        document: &Document,
+        body_hash: &str,
+        retrieved_at: &str,
+    ) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE sources SET kind = ?2, authority = ?3,
+                                category = COALESCE(?4, category),
+                                game_version = COALESCE(?5, game_version),
+                                published_at = COALESCE(?6, published_at),
+                                origin = COALESCE(?7, origin),
+                                revision = COALESCE(?8, revision),
+                                body_hash = ?9, retrieved_at = ?10
+             WHERE id = ?1",
+            params![
+                id,
+                document.kind,
+                document.authority,
+                document.category,
+                document.game_version,
+                document.published_at,
+                document.origin,
+                document.revision,
+                body_hash,
+                retrieved_at,
+            ],
+        )?;
+        tx.execute("DELETE FROM skipped WHERE uri = ?1", [&document.uri])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Records that a page was read at `revision` and not stored. For a
+    /// duplicate, `twin` is the source holding the same content.
+    pub fn record_skipped(
+        &self,
+        uri: &str,
+        origin: Option<&str>,
+        revision: &str,
+        outcome: &str,
+        twin: Option<&SourceRow>,
+    ) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO skipped (uri, origin, revision, outcome, twin, twin_hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(uri) DO UPDATE SET origin = excluded.origin,
+                 revision = excluded.revision, outcome = excluded.outcome,
+                 twin = excluded.twin, twin_hash = excluded.twin_hash",
+            params![
+                uri,
+                origin,
+                revision,
+                outcome,
+                twin.map(|twin| twin.uri.as_str()),
+                twin.map(|twin| twin.content_hash.as_str()),
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn skipped(&self, uri: &str) -> Result<Option<Skipped>> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT revision, outcome, twin, twin_hash FROM skipped WHERE uri = ?1",
+                [uri],
+                |row| {
+                    Ok(Skipped {
+                        revision: row.get(0)?,
+                        outcome: row.get(1)?,
+                        twin: row.get(2)?,
+                        twin_hash: row.get(3)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Forgets the skipped pages of a collection that it no longer lists.
+    pub fn prune_skipped(&self, origin: &str, live: &[String]) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let recorded: Vec<String> = {
+            let mut statement = tx.prepare("SELECT uri FROM skipped WHERE origin = ?1")?;
+            let rows = statement.query_map([origin], |row| row.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for uri in recorded.iter().filter(|uri| !live.contains(uri)) {
+            tx.execute("DELETE FROM skipped WHERE uri = ?1", [uri])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Replaces the record of which entities a collection lists.
+    pub fn set_listed_entities(
+        &self,
+        origin: &str,
+        kind: &str,
+        subjects: &[String],
+        listed_at: &str,
+    ) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "DELETE FROM listed_entities WHERE origin = ?1 AND kind = ?2",
+            [origin, kind],
+        )?;
+        for subject in subjects {
+            tx.execute(
+                "INSERT OR IGNORE INTO listed_entities (origin, kind, subject, listed_at)
+                 VALUES (?1, ?2, ?3, ?4)",
+                [origin, kind, subject.as_str(), listed_at],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Which entities the collections listed at their last sync, and which
+    /// of them the knowledge base holds facts of `kind` for. A table built
+    /// from those facts is complete only when nothing listed is missing.
+    pub fn entity_completeness(&self, kind: &str) -> Result<EntityCompleteness> {
+        let conn = self.conn();
+        let column = |sql: &str| -> rusqlite::Result<Vec<String>> {
+            let mut statement = conn.prepare(sql)?;
+            let rows = statement.query_map([kind], |row| row.get(0))?;
+            rows.collect()
+        };
+        let listed = column(
+            "SELECT DISTINCT subject FROM listed_entities WHERE kind = ?1 ORDER BY subject",
+        )?;
+        let stored = column("SELECT DISTINCT subject FROM facts WHERE kind = ?1 ORDER BY subject")?;
+        // A listed page that is stored under its collection, with or without
+        // facts: what separates "imported but unreadable" from "not imported".
+        let imported = column(
+            "SELECT DISTINCT l.subject FROM listed_entities l
+             JOIN sources s ON s.origin = l.origin AND s.title = l.subject
+             WHERE l.kind = ?1",
+        )?;
+        let listed_at = conn
+            .query_row(
+                "SELECT MAX(listed_at) FROM listed_entities WHERE kind = ?1",
+                [kind],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        let (mut without_facts, mut not_imported) = (Vec::new(), Vec::new());
+        for entity in listed.iter().filter(|entity| !stored.contains(entity)) {
+            if imported.contains(entity) {
+                without_facts.push(entity.clone());
+            } else {
+                not_imported.push(entity.clone());
+            }
+        }
+        Ok(EntityCompleteness {
+            listed,
+            stored,
+            without_facts,
+            not_imported,
+            listed_at,
+        })
+    }
+
     /// Writes a document and its embedded chunks, replacing any earlier
     /// version stored under the same address. All or nothing.
     pub fn write_document(
         &self,
         document: &Document,
         content_hash: &str,
+        body_hash: &str,
         retrieved_at: &str,
         chunks: &[(Chunk, Vec<f32>)],
     ) -> Result<i64> {
@@ -247,8 +510,9 @@ impl Store {
         }
         tx.execute(
             "INSERT INTO sources (uri, kind, title, authority, category, game_version,
-                                  published_at, retrieved_at, content_hash, origin, revision)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                                  published_at, retrieved_at, content_hash, origin, revision,
+                                  body_hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 document.uri,
                 document.kind,
@@ -261,9 +525,11 @@ impl Store {
                 content_hash,
                 document.origin,
                 document.revision,
+                body_hash,
             ],
         )?;
         let source_id = tx.last_insert_rowid();
+        tx.execute("DELETE FROM skipped WHERE uri = ?1", [&document.uri])?;
         for (seq, (chunk, embedding)) in chunks.iter().enumerate() {
             tx.execute(
                 "INSERT INTO chunks (source_id, seq, section, text, embedding)
@@ -502,4 +768,102 @@ fn dot(query: &[f32], blob: &[u8]) -> f32 {
         .zip(blob.chunks_exact(4))
         .map(|(q, bytes)| q * f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
         .sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The schema as it was before body hashes, skipped pages and entity
+    /// listings were added.
+    const OLD_SCHEMA: &str = "
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE sources (
+    id           INTEGER PRIMARY KEY,
+    uri          TEXT NOT NULL UNIQUE,
+    kind         TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    authority    TEXT NOT NULL,
+    category     TEXT,
+    game_version TEXT,
+    published_at TEXT,
+    retrieved_at TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    origin       TEXT,
+    revision     TEXT
+);
+CREATE INDEX sources_hash ON sources(content_hash);
+CREATE INDEX sources_origin ON sources(origin);
+CREATE TABLE chunks (
+    id        INTEGER PRIMARY KEY,
+    source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    seq       INTEGER NOT NULL,
+    section   TEXT NOT NULL,
+    text      TEXT NOT NULL,
+    embedding BLOB NOT NULL
+);
+CREATE INDEX chunks_source ON chunks(source_id);
+CREATE VIRTUAL TABLE chunks_fts USING fts5(title, section, text, tokenize = 'porter unicode61');
+CREATE TABLE facts (
+    id        INTEGER PRIMARY KEY,
+    source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    kind      TEXT NOT NULL,
+    subject   TEXT NOT NULL,
+    value     TEXT NOT NULL
+);
+INSERT INTO sources (uri, kind, title, authority, retrieved_at, content_hash, origin, revision)
+VALUES ('https://wiki/Wraith', 'wiki', 'Wraith', 'wiki', '2026-01-01T00:00:00Z', 'old-hash',
+        'https://wiki/api.php', '5');
+INSERT INTO facts (source_id, kind, subject, value) VALUES (1, 'entity_traits', 'Wraith', '[]');
+";
+
+    #[test]
+    fn a_database_from_before_body_hashes_is_brought_up_to_date() {
+        let dir = std::env::temp_dir().join(format!("spectre-kb-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("kb.sqlite");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(OLD_SCHEMA)
+            .unwrap();
+
+        // Opened twice: the second time there is nothing left to add.
+        drop(Store::open(&path).unwrap());
+        let store = Store::open(&path).unwrap();
+
+        let kept = store.source_by_uri("https://wiki/Wraith").unwrap().unwrap();
+        assert_eq!(kept.revision.as_deref(), Some("5"));
+        // A source stored without a body hash is still found by its old hash.
+        let twin = store
+            .duplicate_of("old-hash", "any-body-hash", "https://wiki/Copy")
+            .unwrap()
+            .unwrap();
+        assert_eq!(twin.uri, kept.uri);
+        assert!(store
+            .duplicate_of("new-hash", "any-body-hash", "https://wiki/Copy")
+            .unwrap()
+            .is_none());
+
+        // The tables added since work on the old file.
+        store
+            .record_skipped("https://wiki/Copy", None, "2", "duplicate", Some(&kept))
+            .unwrap();
+        let skipped = store.skipped("https://wiki/Copy").unwrap().unwrap();
+        assert_eq!(skipped.twin_hash.as_deref(), Some("old-hash"));
+        store
+            .set_listed_entities(
+                "https://wiki/api.php",
+                "entity_traits",
+                &["Wraith".to_string()],
+                "2026-01-02T00:00:00Z",
+            )
+            .unwrap();
+        assert!(store
+            .entity_completeness("entity_traits")
+            .unwrap()
+            .is_complete());
+
+        drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -1,14 +1,16 @@
 //! The voice pipeline: hotkey → record → transcribe → answer → overlay.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Result};
-use spectre_core::answer::Answer;
+use spectre_core::answer::{Answer, Shown};
 use spectre_core::settings::RecordingMode;
 use spectre_core::telemetry;
 use spectre_core::trace::{self, Heard, Trace};
 use tauri::{AppHandle, Manager};
+use tokio::sync::Notify;
 
 use crate::audio::{self, Recorder, WHISPER_RATE};
 use crate::overlay::{self, Activity, Level, OverlayEvent};
@@ -50,56 +52,246 @@ fn quiet_cut(window: &[f32]) -> Option<usize> {
         .map(|start| start + CUT_BLOCK / 2)
 }
 
-fn set_idle(app: &AppHandle) {
-    *app.state::<AppState>().phase() = Phase::Idle;
-    overlay::send(
-        app,
-        OverlayEvent::Status {
-            activity: Activity::Idle,
-        },
-    );
+/// An answer that has shown its first words and then nothing new for this
+/// long counts as stuck: a new press of the talk key then gives it up and
+/// records the next question.
+const STUCK_AFTER: Duration = Duration::from_secs(8);
+/// The same, for an answer that has shown nothing yet. Much longer: search,
+/// embedding and a cold model load all pass in silence before the first
+/// word, and an accidental tap must not drop an answer that is only slow.
+const STUCK_BEFORE_FIRST_WORD: Duration = Duration::from_secs(30);
+/// What the bubble of an answer given up that way says.
+const GAVE_UP: &str = "Stopped waiting for that answer.";
+
+/// The question that holds the pipeline while the phase is `Busy`.
+struct InFlight {
+    id: u64,
+    /// When its answer last showed something new. None until answering
+    /// starts: transcription is short and cannot be given up part-way.
+    quiet_since: Option<Instant>,
+    /// Whether the answer has shown anything yet.
+    has_shown: bool,
+    cancel: Arc<Notify>,
+}
+
+type Slot = Mutex<Option<InFlight>>;
+
+/// Kept here, not in `AppState`: only this module reads or writes it.
+static IN_FLIGHT: Slot = Mutex::new(None);
+/// Whether the talk key is down, to tell a new press from auto-repeat.
+static KEY_DOWN: AtomicBool = AtomicBool::new(false);
+
+fn lock(slot: &Slot) -> std::sync::MutexGuard<'_, Option<InFlight>> {
+    slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Owns the pipeline for one question, from the end of its recording until
+/// it is answered. Dropping it hands the pipeline back, so no early return,
+/// error or panic on the way can leave the phase `Busy`.
+struct Owner {
+    id: u64,
+    slot: &'static Slot,
+    cancel: Arc<Notify>,
+    restore: Option<Box<dyn FnOnce() + Send + Sync>>,
+}
+
+impl Owner {
+    /// Call once the phase is `Busy` for the question `id`.
+    fn claim(app: &AppHandle, id: u64) -> Self {
+        let app = app.clone();
+        Self::new(&IN_FLIGHT, id, move || {
+            let state = app.state::<AppState>();
+            let mut phase = state.phase();
+            if matches!(*phase, Phase::Busy) {
+                *phase = Phase::Idle;
+            }
+            drop(phase);
+            overlay::send(
+                &app,
+                OverlayEvent::Status {
+                    activity: Activity::Idle,
+                },
+            );
+        })
+    }
+
+    fn new(slot: &'static Slot, id: u64, restore: impl FnOnce() + Send + Sync + 'static) -> Self {
+        let cancel = Arc::new(Notify::new());
+        *lock(slot) = Some(InFlight {
+            id,
+            quiet_since: None,
+            has_shown: false,
+            cancel: cancel.clone(),
+        });
+        Self {
+            id,
+            slot,
+            cancel,
+            restore: Some(Box::new(restore)),
+        }
+    }
+
+    /// Notes that answering has just begun, with nothing shown yet.
+    fn begin(&self) {
+        if let Some(current) = lock(self.slot).as_mut().filter(|it| it.id == self.id) {
+            current.quiet_since = Some(Instant::now());
+            current.has_shown = false;
+        }
+    }
+
+    /// Notes what the answerer has just put on screen. A notice about what
+    /// was noted comes before the search and the model have even started,
+    /// so it is not the answer's first word: counted as that, a cold start
+    /// would be given up after `STUCK_AFTER` of the silence that follows.
+    fn shown(&self, shown: Shown<'_>) {
+        if matches!(shown, Shown::Text(_)) {
+            self.progress();
+        }
+    }
+
+    /// Notes that the answer has just shown something new.
+    fn progress(&self) {
+        if let Some(current) = lock(self.slot).as_mut().filter(|it| it.id == self.id) {
+            current.quiet_since = Some(Instant::now());
+            current.has_shown = true;
+        }
+    }
+
+    /// Completes when the player gives this question up.
+    async fn given_up(&self) {
+        self.cancel.notified().await
+    }
+}
+
+impl Drop for Owner {
+    fn drop(&mut self) {
+        let mut slot = lock(self.slot);
+        if !slot.as_ref().is_some_and(|current| current.id == self.id) {
+            // Given up: the pipeline already belongs to the next question.
+            return;
+        }
+        *slot = None;
+        drop(slot);
+        if let Some(restore) = self.restore.take() {
+            restore();
+        }
+    }
+}
+
+/// Gives up the question in flight if its answer is stuck, telling its task
+/// to stop. True when it did: the pipeline is then the caller's to take.
+fn give_up_if_stuck(slot: &Slot, now: Instant) -> bool {
+    let mut slot = lock(slot);
+    let is_stuck = slot.as_ref().is_some_and(|current| {
+        let limit = if current.has_shown {
+            STUCK_AFTER
+        } else {
+            STUCK_BEFORE_FIRST_WORD
+        };
+        current
+            .quiet_since
+            .is_some_and(|since| now.saturating_duration_since(since) >= limit)
+    });
+    if !is_stuck {
+        return false;
+    }
+    if let Some(current) = slot.take() {
+        // Kept until the task next looks, should it not be waiting just now.
+        current.cancel.notify_one();
+    }
+    true
 }
 
 /// Called for every press and release of the recording hotkey.
 pub fn on_hotkey(app: &AppHandle, pressed: bool) {
+    // Holding the key repeats the press; only the first one is new.
+    let was_down = KEY_DOWN.swap(pressed, Ordering::AcqRel);
+    let is_new_press = pressed && !was_down;
     let mode = app.state::<AppState>().settings().recording_mode;
     match (mode, pressed) {
-        (RecordingMode::PushToTalk, true) => start(app),
+        (RecordingMode::PushToTalk, true) => start(app, is_new_press),
         (RecordingMode::PushToTalk, false) => finish(app, None),
         (RecordingMode::Toggle, true) => {
             let recording = matches!(*app.state::<AppState>().phase(), Phase::Recording { .. });
             if recording {
                 finish(app, None);
             } else {
-                start(app);
+                start(app, is_new_press);
             }
         }
         (RecordingMode::Toggle, false) => {}
     }
 }
 
-fn start(app: &AppHandle) {
+/// How a press of the talk key that asks for a recording turned out.
+enum Pressed {
+    /// The phase is now `Recording`.
+    Recording,
+    /// Still answering the previous question, or key auto-repeat.
+    Ignored,
+    /// The microphone would not open, and the phase is `Idle`. `gave_up`
+    /// when this press took the pipeline from a stuck answer first: nothing
+    /// else will then tell the overlay that the pipeline is idle.
+    Failed { error: anyhow::Error, gave_up: bool },
+}
+
+/// Takes the pipeline for a new recording if it is free, or held by a stuck
+/// answer that this press gives up.
+fn begin_recording(
+    phase: &mut Phase,
+    slot: &Slot,
+    is_new_press: bool,
+    generation: u64,
+    open: impl FnOnce() -> Result<Recorder>,
+) -> Pressed {
+    let gave_up = match phase {
+        Phase::Idle => false,
+        // A stuck answer gives way to the next question.
+        Phase::Busy if is_new_press && give_up_if_stuck(slot, Instant::now()) => {
+            *phase = Phase::Idle;
+            true
+        }
+        _ => return Pressed::Ignored,
+    };
+    match open() {
+        Ok(recorder) => {
+            *phase = Phase::Recording {
+                recorder,
+                generation,
+            };
+            Pressed::Recording
+        }
+        Err(error) => Pressed::Failed { error, gave_up },
+    }
+}
+
+fn start(app: &AppHandle, is_new_press: bool) {
     let state = app.state::<AppState>();
     let settings = state.settings();
     let generation = state.next_id();
-    {
-        let mut phase = state.phase();
-        if !matches!(*phase, Phase::Idle) {
-            // Still answering the previous question, or key auto-repeat.
+    let pressed = begin_recording(
+        &mut state.phase(),
+        &IN_FLIGHT,
+        is_new_press,
+        generation,
+        || Recorder::start(&settings.input_device),
+    );
+    match pressed {
+        Pressed::Recording => {}
+        Pressed::Ignored => return,
+        Pressed::Failed { error, gave_up } => {
+            if gave_up {
+                // The answer given up no longer owns the pipeline, so its
+                // ending will not take the overlay off Thinking.
+                overlay::send(
+                    app,
+                    OverlayEvent::Status {
+                        activity: Activity::Idle,
+                    },
+                );
+            }
+            overlay::notice(app, Level::Error, format!("{error:#}"));
             return;
-        }
-        match Recorder::start(&settings.input_device) {
-            Ok(recorder) => {
-                *phase = Phase::Recording {
-                    recorder,
-                    generation,
-                }
-            }
-            Err(err) => {
-                drop(phase);
-                overlay::notice(app, Level::Error, format!("{err:#}"));
-                return;
-            }
         }
     }
     overlay::send(
@@ -330,11 +522,14 @@ fn finish(app: &AppHandle, only_generation: Option<u64>) {
             _ => unreachable!("phase was checked to be Recording under the same lock"),
         }
     };
+    let owner = Owner::claim(app, id);
     // The moment the key is let go, the bubble stops showing a recording.
     overlay::send(app, OverlayEvent::Heard { id });
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        match process(&app, recorder, id).await {
+        // Back to idle when this task ends, however it ends.
+        let owner = owner;
+        match process(&app, recorder, &owner).await {
             Ok(true) => {}
             // Nothing was asked, so the bubble has nothing to show.
             Ok(false) => overlay::send(&app, OverlayEvent::Dismiss { id }),
@@ -343,13 +538,12 @@ fn finish(app: &AppHandle, only_generation: Option<u64>) {
                 overlay::notice(&app, Level::Error, format!("{err:#}"));
             }
         }
-        set_idle(&app);
     });
 }
 
-/// Turns a finished recording into a question and answers it in the bubble
-/// `id`. Returns false when the recording held no question.
-async fn process(app: &AppHandle, recorder: Recorder, id: u64) -> Result<bool> {
+/// Turns a finished recording into a question and answers it in the
+/// owner's bubble. Returns false when the recording held no question.
+async fn process(app: &AppHandle, recorder: Recorder, owner: &Owner) -> Result<bool> {
     let state = app.state::<AppState>();
     let settings = state.settings();
     let samples = tokio::task::spawn_blocking(move || recorder.stop())
@@ -433,12 +627,19 @@ async fn process(app: &AppHandle, recorder: Recorder, id: u64) -> Result<bool> {
         return Ok(false);
     }
     // A failed answer is already shown in its bubble.
-    let _ = answer(app, id, &question, Some(heard)).await;
+    let _ = answer(app, owner, &question, Some(heard)).await;
     Ok(true)
 }
 
-/// Answers a question in the exchange `id`, streaming the text in.
-async fn answer(app: &AppHandle, id: u64, question: &str, heard: Option<Heard>) -> Result<Answer> {
+/// Answers the owner's question in its bubble, streaming the text in. Ends
+/// early, with an error, if the player gives the question up.
+async fn answer(
+    app: &AppHandle,
+    owner: &Owner,
+    question: &str,
+    heard: Option<Heard>,
+) -> Result<Answer> {
+    let id = owner.id;
     let state = app.state::<AppState>();
     overlay::send(
         app,
@@ -453,18 +654,22 @@ async fn answer(app: &AppHandle, id: u64, question: &str, heard: Option<Heard>) 
             activity: Activity::Thinking,
         },
     );
-    let result = state
-        .answerer()
-        .answer(question, heard, |delta| {
-            overlay::send(
-                app,
-                OverlayEvent::Token {
-                    id,
-                    delta: delta.to_string(),
-                },
-            )
-        })
-        .await;
+    owner.begin();
+    let answerer = state.answerer();
+    let answering = answerer.answer_showing(question, heard, |shown| {
+        owner.shown(shown);
+        overlay::send(
+            app,
+            OverlayEvent::Token {
+                id,
+                delta: shown.text().to_string(),
+            },
+        )
+    });
+    let result = tokio::select! {
+        result = answering => result,
+        _ = owner.given_up() => Err(anyhow!(GAVE_UP)),
+    };
     match &result {
         Ok(answer) => overlay::send(
             app,
@@ -503,9 +708,9 @@ pub async fn ask_text(app: &AppHandle, question: &str) -> Result<Result<Answer>>
         }
         *phase = Phase::Busy;
     }
-    let id = app.state::<AppState>().next_id();
-    let result = answer(app, id, question, None).await;
-    set_idle(app);
+    // Back to idle when this returns, or if the caller stops waiting for it.
+    let owner = Owner::claim(app, app.state::<AppState>().next_id());
+    let result = answer(app, &owner, question, None).await;
     Ok(result)
 }
 
@@ -548,6 +753,179 @@ pub fn abort_recording(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A pipeline of its own for one test: a slot, and a phase that is
+    /// `Busy` with a question owned through the slot.
+    fn busy_pipeline(id: u64) -> (&'static Slot, Arc<Mutex<Phase>>, Owner) {
+        let slot: &'static Slot = Box::leak(Box::new(Mutex::new(None)));
+        let phase = Arc::new(Mutex::new(Phase::Busy));
+        let restored = phase.clone();
+        let owner = Owner::new(slot, id, move || *restored.lock().unwrap() = Phase::Idle);
+        (slot, phase, owner)
+    }
+
+    fn is_idle(phase: &Mutex<Phase>) -> bool {
+        matches!(
+            *phase
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            Phase::Idle
+        )
+    }
+
+    #[tokio::test]
+    async fn a_panicking_answer_returns_the_phase_to_idle() {
+        let (slot, phase, owner) = busy_pipeline(1);
+        let task = tokio::spawn(async move {
+            let _owner = owner;
+            tokio::task::yield_now().await;
+            panic!("the answer blew up");
+        });
+        assert!(task.await.unwrap_err().is_panic());
+        assert!(is_idle(&phase));
+        assert!(lock(slot).is_none());
+    }
+
+    #[tokio::test]
+    async fn a_timed_out_answer_returns_the_phase_to_idle() {
+        async fn answer_that_times_out(_owner: &Owner) -> Result<()> {
+            Err(spectre_core::ollama::ChatTimedOut)?;
+            unreachable!("the error above returns early");
+        }
+        let (slot, phase, owner) = busy_pipeline(1);
+        let task = tokio::spawn(async move {
+            let owner = owner;
+            answer_that_times_out(&owner).await
+        });
+        assert!(task.await.unwrap().is_err());
+        assert!(is_idle(&phase));
+        assert!(lock(slot).is_none());
+    }
+
+    #[tokio::test]
+    async fn an_answer_nobody_waits_for_returns_the_phase_to_idle() {
+        let (_slot, phase, owner) = busy_pipeline(1);
+        let task = tokio::spawn(async move {
+            let _owner = owner;
+            std::future::pending::<()>().await;
+        });
+        tokio::task::yield_now().await;
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        assert!(is_idle(&phase));
+    }
+
+    #[tokio::test]
+    async fn a_new_press_gives_up_a_stuck_answer() {
+        let (slot, phase, owner) = busy_pipeline(1);
+        let now = Instant::now();
+        // Transcribing: nothing to give up yet.
+        assert!(!give_up_if_stuck(slot, now + STUCK_BEFORE_FIRST_WORD * 2));
+        owner.begin();
+        owner.progress();
+        // Words are still arriving.
+        assert!(!give_up_if_stuck(slot, Instant::now()));
+        assert!(lock(slot).is_some());
+
+        assert!(give_up_if_stuck(slot, Instant::now() + STUCK_AFTER));
+        // The stuck answer's task is told to stop, even though it only
+        // starts waiting for that now.
+        tokio::time::timeout(Duration::from_secs(5), owner.given_up())
+            .await
+            .expect("the stuck answer was not told to stop");
+        // The next question owns the pipeline from here on, and the old
+        // one ending must not hand it back from under that question.
+        let next = Owner::new(slot, 2, || {});
+        drop(owner);
+        assert!(!is_idle(&phase));
+        assert!(lock(slot).as_ref().is_some_and(|current| current.id == 2));
+        drop(next);
+        assert!(lock(slot).is_none());
+    }
+
+    #[test]
+    fn an_answer_slow_to_start_is_not_given_up() {
+        let (slot, _phase, owner) = busy_pipeline(1);
+        owner.begin();
+        // Searching, or loading the model: silent, but not stuck.
+        let soon = Instant::now() + STUCK_AFTER * 2;
+        assert!(soon < Instant::now() + STUCK_BEFORE_FIRST_WORD);
+        assert!(!give_up_if_stuck(slot, soon));
+        assert!(lock(slot).is_some());
+        // The first word arrives, and from then on silence is short-lived.
+        owner.progress();
+        assert!(!give_up_if_stuck(
+            slot,
+            Instant::now() + STUCK_AFTER - Duration::from_secs(1)
+        ));
+        assert!(give_up_if_stuck(slot, Instant::now() + STUCK_AFTER));
+    }
+
+    #[test]
+    fn a_notice_is_not_the_answers_first_word() {
+        let (slot, _phase, owner) = busy_pipeline(1);
+        owner.begin();
+        // "Noted: ..." goes up at once; the model has yet to load.
+        owner.shown(Shown::Notice("Noted: **Ghost Orb**.\n\n"));
+        assert!(!give_up_if_stuck(slot, Instant::now() + STUCK_AFTER * 2));
+        assert!(lock(slot).is_some());
+        // From the answer's own first word on, silence is short-lived.
+        owner.shown(Shown::Text("Hide"));
+        assert!(!give_up_if_stuck(
+            slot,
+            Instant::now() + STUCK_AFTER - Duration::from_secs(1)
+        ));
+        assert!(give_up_if_stuck(slot, Instant::now() + STUCK_AFTER));
+    }
+
+    #[test]
+    fn an_answer_that_never_starts_is_given_up() {
+        let (slot, _phase, owner) = busy_pipeline(1);
+        owner.begin();
+        assert!(!give_up_if_stuck(
+            slot,
+            Instant::now() + STUCK_BEFORE_FIRST_WORD - Duration::from_secs(1)
+        ));
+        assert!(give_up_if_stuck(
+            slot,
+            Instant::now() + STUCK_BEFORE_FIRST_WORD
+        ));
+        assert!(lock(slot).is_none());
+    }
+
+    #[test]
+    fn a_press_that_gives_up_an_answer_but_cannot_record_leaves_the_pipeline_idle() {
+        let no_microphone = || Err(anyhow!("no microphone"));
+        let (slot, _phase, owner) = busy_pipeline(1);
+        owner.begin();
+        // The answer has been silent since long before this press.
+        lock(slot).as_mut().unwrap().quiet_since =
+            Instant::now().checked_sub(STUCK_BEFORE_FIRST_WORD);
+        assert!(lock(slot).as_ref().unwrap().quiet_since.is_some());
+
+        let mut phase = Phase::Busy;
+        let pressed = begin_recording(&mut phase, slot, true, 2, no_microphone);
+        // The overlay is told: the answer given up no longer will.
+        assert!(matches!(pressed, Pressed::Failed { gave_up: true, .. }));
+        assert!(matches!(phase, Phase::Idle));
+        assert!(lock(slot).is_none());
+
+        // With nothing given up the overlay was never on Thinking.
+        let pressed = begin_recording(&mut phase, slot, true, 3, no_microphone);
+        assert!(matches!(pressed, Pressed::Failed { gave_up: false, .. }));
+        assert!(matches!(phase, Phase::Idle));
+
+        // A healthy answer keeps the pipeline, and the microphone stays shut.
+        let (slot, _phase, owner) = busy_pipeline(4);
+        owner.begin();
+        let mut phase = Phase::Busy;
+        let pressed = begin_recording(&mut phase, slot, true, 5, || {
+            panic!("the microphone was opened")
+        });
+        assert!(matches!(pressed, Pressed::Ignored));
+        assert!(matches!(phase, Phase::Busy));
+        assert!(lock(slot).is_some());
+    }
 
     #[test]
     fn a_looping_quick_pass_is_cut_where_it_starts_repeating() {

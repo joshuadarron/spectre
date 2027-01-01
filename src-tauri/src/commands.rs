@@ -14,7 +14,7 @@ use spectre_core::process::ProcessWatcher;
 use spectre_core::settings::Settings;
 use spectre_core::telemetry::{self, posthog};
 use spectre_core::{autostart, setup};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::overlay::{self, OverlayEvent, SETTINGS};
 use crate::state::{AppState, Mode};
@@ -30,6 +30,16 @@ fn text(err: anyhow::Error) -> String {
 fn progress(app: &AppHandle) -> impl FnMut(&str) + Send + 'static {
     let app = app.clone();
     move |line: &str| {
+        let _ = app.emit_to(SETTINGS, "spectre://progress", line.to_string());
+    }
+}
+
+/// Progress lines of the setup job. They are also kept with the job, so a
+/// settings window opened while setup runs has something to show at once.
+fn setup_progress(app: &AppHandle) -> impl FnMut(&str) + Send + 'static {
+    let app = app.clone();
+    move |line: &str| {
+        app.state::<AppState>().setup.note_progress(line);
         let _ = app.emit_to(SETTINGS, "spectre://progress", line.to_string());
     }
 }
@@ -112,10 +122,7 @@ pub fn save_settings(
         return Err("the talk hotkey cannot be empty".into());
     }
     let previous = state.settings();
-    // The answer to the sharing question is changed only by `set_sharing`,
-    // so a settings form that was loaded before it was answered cannot
-    // undo it.
-    settings.share_usage = previous.share_usage;
+    keep_own_choices(&mut settings, &previous);
     let changed = previous.changed_keys(&settings);
     let assistant = state.mode() == Mode::Assistant;
     if assistant {
@@ -141,22 +148,60 @@ pub fn save_settings(
     Ok(())
 }
 
+/// Two choices are each changed by their own command and saved the moment
+/// they are made: the answer to the sharing question (`set_sharing`) and
+/// "start with the game" (`set_autostart`). A settings form that was loaded
+/// before such a change still holds the old value, so saving the form keeps
+/// what is stored instead of putting the old value back.
+fn keep_own_choices(incoming: &mut Settings, stored: &Settings) {
+    incoming.share_usage = stored.share_usage;
+    incoming.start_with_game = stored.start_with_game;
+}
+
+/// What is present and what is missing, and whether setup is at work on it.
+#[derive(Serialize)]
+pub struct SetupState {
+    #[serde(flatten)]
+    status: setup::Status,
+    /// True while the setup job runs, whichever window started it.
+    setup_running: bool,
+    /// The running job's last progress line.
+    setup_progress: Option<String>,
+}
+
 #[tauri::command]
-pub async fn setup_status(state: State<'_, AppState>) -> CommandResult<setup::Status> {
-    setup::status(&state.settings()).await.map_err(text)
+pub async fn setup_status(state: State<'_, AppState>) -> CommandResult<SetupState> {
+    let status = setup::status(&state.settings()).await.map_err(text)?;
+    Ok(SetupState {
+        status,
+        setup_running: state.setup.is_running(),
+        setup_progress: state.setup.progress(),
+    })
 }
 
 /// Gets everything SPECTRE needs onto this computer: Ollama itself, the
 /// models, and the game's default sources. The first time it succeeds,
 /// SPECTRE is also set to start with the game.
+///
+/// Setup is one job per process. Calling this while it runs starts nothing:
+/// the caller waits for the run in progress and gets its result.
 #[tauri::command]
 pub async fn run_setup(app: AppHandle, state: State<'_, AppState>) -> CommandResult<SyncReport> {
+    let job = state.setup.clone();
+    job.run(|| setup_run(app))
+        .await
+        .unwrap_or_else(|| Err("Setup stopped unexpectedly. Run setup again.".into()))
+}
+
+/// One run of setup, from start to finish. Only the setup job calls this.
+async fn setup_run(app: AppHandle) -> CommandResult<SyncReport> {
+    let state = app.state::<AppState>();
     let settings = state.settings();
     let answerer = state.answerer();
     let started = Instant::now();
     setup_step(
         "ollama_install",
-        setup::ensure_ollama_installed(progress(&app)),
+        setup::ensure_ollama_installed(setup_progress(&app)),
     )
     .await?;
     let child = setup_step(
@@ -167,22 +212,23 @@ pub async fn run_setup(app: AppHandle, state: State<'_, AppState>) -> CommandRes
     if let Some(child) = child {
         *state.ollama_child.lock().unwrap_or_else(|p| p.into_inner()) = Some(child);
     }
+    // Also re-embeds the knowledge base when the embedding model changed.
     setup_step(
         "ollama_models",
-        setup::ensure_ollama_models(&settings, progress(&app)),
+        setup::ensure_ollama_models(&settings, setup_progress(&app)),
     )
     .await?;
     setup_step(
         "speech_model",
-        setup::ensure_whisper_model(&settings, progress(&app)),
+        setup::ensure_whisper_model(&settings, setup_progress(&app)),
     )
     .await?;
     let report = setup_step(
         "knowledge_base",
-        ingest::sync_defaults(&answerer.kb, &answerer.profile, progress(&app)),
+        ingest::sync_defaults(&answerer.kb, &answerer.profile, setup_progress(&app)),
     )
     .await?;
-    finish_first_setup(&settings).await;
+    finish_first_setup(&state, &settings).await;
     telemetry::event(
         "setup_finished",
         json!({
@@ -226,7 +272,7 @@ async fn setup_step<T>(
 /// Once, when setup first leaves everything ready: start with the game from
 /// now on, so a new install needs nothing more from the player. Later runs
 /// leave that choice as the player set it. Nothing here can fail setup.
-async fn finish_first_setup(settings: &Settings) {
+async fn finish_first_setup(state: &AppState, settings: &Settings) {
     let Ok(marker) = spectre_core::paths::first_setup_marker() else {
         return;
     };
@@ -236,7 +282,7 @@ async fn finish_first_setup(settings: &Settings) {
     if !matches!(setup::status(settings).await, Ok(status) if status.ready()) {
         return;
     }
-    if set_autostart(true).is_ok() {
+    if choose_autostart(state, true).is_ok() {
         let _ = std::fs::write(&marker, "");
     }
 }
@@ -390,10 +436,45 @@ pub fn autostart_enabled() -> CommandResult<bool> {
         .map_err(text)
 }
 
-/// Turns "start with the game" on or off. Turning it on also starts the
-/// watcher now; turning it off stops it.
+/// Turns "start with the game" on or off, and stores the choice in the
+/// settings: the sign-in entry can be removed by an installer, and the
+/// stored choice is what it is repaired from at the next start.
 #[tauri::command]
-pub fn set_autostart(enabled: bool) -> CommandResult<()> {
+pub fn set_autostart(state: State<'_, AppState>, enabled: bool) -> CommandResult<()> {
+    choose_autostart(&state, enabled)
+}
+
+fn choose_autostart(state: &AppState, enabled: bool) -> CommandResult<()> {
+    record_choice(
+        enabled,
+        || apply_autostart(enabled),
+        || state.set_start_with_game(enabled).map_err(text),
+    )
+}
+
+/// The order in which a choice about starting with the game takes effect.
+/// `apply` changes the sign-in entry and the watcher; `keep` stores the
+/// choice.
+///
+/// "On" is stored only once it is in force, so a watcher that is missing
+/// does not leave a stored yes that every start then tries to repair. "Off"
+/// is stored first: an entry that was removed while the stored choice still
+/// said yes would be put back at the next start, against the player's wish.
+fn record_choice(
+    enabled: bool,
+    apply: impl FnOnce() -> CommandResult<()>,
+    keep: impl FnOnce() -> CommandResult<()>,
+) -> CommandResult<()> {
+    if enabled {
+        apply()?;
+        return keep();
+    }
+    keep()?;
+    apply()
+}
+
+/// Turning it on also starts the watcher now; turning it off stops it.
+fn apply_autostart(enabled: bool) -> CommandResult<()> {
     if enabled {
         let exe = watcher_exe()?;
         autostart::enable(&exe).map_err(text)?;
@@ -473,4 +554,97 @@ pub fn open_privacy_policy() -> CommandResult<()> {
 #[tauri::command]
 pub fn chat_log_opened() {
     telemetry::event("chat_log_opened", json!({}));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use super::*;
+
+    #[test]
+    fn a_stale_settings_form_cannot_revert_the_autostart_choice() {
+        // The form was loaded, then the player ticked "start with the game"
+        // and answered the sharing question, then saved the form.
+        let stored = Settings {
+            start_with_game: Some(true),
+            share_usage: Some(false),
+            ..Settings::default()
+        };
+        let mut form = Settings {
+            hotkey: "F8".into(),
+            start_with_game: None,
+            share_usage: None,
+            ..Settings::default()
+        };
+        keep_own_choices(&mut form, &stored);
+        assert_eq!(form.start_with_game, Some(true));
+        assert_eq!(form.share_usage, Some(false));
+        // What the form is for still goes through.
+        assert_eq!(form.hotkey, "F8");
+
+        let mut form = Settings {
+            start_with_game: Some(true),
+            ..Settings::default()
+        };
+        let stored = Settings {
+            start_with_game: Some(false),
+            ..Settings::default()
+        };
+        keep_own_choices(&mut form, &stored);
+        assert_eq!(form.start_with_game, Some(false));
+    }
+
+    fn order_of(enabled: bool) -> Vec<&'static str> {
+        let order = RefCell::new(Vec::new());
+        record_choice(
+            enabled,
+            || {
+                order.borrow_mut().push("apply");
+                Ok(())
+            },
+            || {
+                order.borrow_mut().push("keep");
+                Ok(())
+            },
+        )
+        .unwrap();
+        order.into_inner()
+    }
+
+    #[test]
+    fn the_autostart_choice_is_stored_as_well_as_applied() {
+        assert_eq!(order_of(true), ["apply", "keep"]);
+        assert_eq!(order_of(false), ["keep", "apply"]);
+    }
+
+    #[test]
+    fn turning_autostart_on_is_not_stored_when_it_could_not_be_done() {
+        let is_kept = RefCell::new(false);
+        let result = record_choice(
+            true,
+            || Err("spectre-watcher.exe is missing".into()),
+            || {
+                *is_kept.borrow_mut() = true;
+                Ok(())
+            },
+        );
+        assert!(result.is_err());
+        assert!(!*is_kept.borrow());
+    }
+
+    #[test]
+    fn turning_autostart_off_leaves_the_entry_when_it_could_not_be_stored() {
+        let is_applied = RefCell::new(false);
+        let result = record_choice(
+            false,
+            || {
+                *is_applied.borrow_mut() = true;
+                Ok(())
+            },
+            || Err("the settings file is read-only".into()),
+        );
+        assert!(result.is_err());
+        assert!(!*is_applied.borrow());
+    }
 }

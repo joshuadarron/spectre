@@ -18,16 +18,30 @@ pub enum Sink {
 }
 
 impl Sink {
+    /// Every sink there is.
+    pub const ALL: [Sink; 2] = [Sink::PostHog, Sink::Eval];
+
     fn name(self) -> &'static str {
         match self {
             Sink::PostHog => "posthog",
             Sink::Eval => "eval",
         }
     }
+
+    /// Its place in anything kept once per sink.
+    pub(super) fn index(self) -> usize {
+        match self {
+            Sink::PostHog => 0,
+            Sink::Eval => 1,
+        }
+    }
 }
 
-/// How large the outbox may grow before the oldest items are dropped. A
-/// computer that is never online must not fill its disk.
+/// How much may wait for one sink before its oldest items are dropped. A
+/// computer that is never online must not fill its disk. Each sink has
+/// this much to itself, so a sink that stops taking items cannot push the
+/// other's out. The default gives each of the two sinks half of what the
+/// whole outbox may hold: 20,000 items and 50 MB.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub max_items: u64,
@@ -37,8 +51,8 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            max_items: 20_000,
-            max_bytes: 50 * 1024 * 1024,
+            max_items: 10_000,
+            max_bytes: 25 * 1024 * 1024,
         }
     }
 }
@@ -73,45 +87,57 @@ CREATE TABLE IF NOT EXISTS outbox (
 CREATE INDEX IF NOT EXISTS outbox_sink ON outbox(sink, id);
 ";
 
-struct Inner {
-    conn: Connection,
-    /// Totals for the whole queue, kept here so adding an item does not
-    /// mean counting the table: adding happens on the answer path.
+/// What waits for one sink.
+#[derive(Debug, Clone, Copy, Default)]
+struct Totals {
     items: u64,
     bytes: u64,
 }
 
+struct Inner {
+    conn: Connection,
+    /// Totals for each sink's part of the queue, kept here so adding an
+    /// item does not mean counting the table: adding happens on the answer
+    /// path.
+    totals: [Totals; Sink::ALL.len()],
+}
+
 impl Inner {
     fn recount(&mut self) -> Result<()> {
-        let (items, bytes): (u64, u64) = self.conn.query_row(
-            "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM outbox",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?;
-        self.items = items;
-        self.bytes = bytes;
+        for sink in Sink::ALL {
+            let (items, bytes): (u64, u64) = self.conn.query_row(
+                "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM outbox WHERE sink = ?1",
+                [sink.name()],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
+            self.totals[sink.index()] = Totals { items, bytes };
+        }
         Ok(())
     }
 
-    /// Drops the oldest items until the queue is within its limits.
-    fn trim(&mut self, limits: Limits) -> Result<()> {
-        if self.items > limits.max_items {
+    /// Drops the oldest items for `sink` until what waits for it is within
+    /// the limits. The other sink's items are never touched.
+    fn trim(&mut self, sink: Sink, limits: Limits) -> Result<()> {
+        let items = self.totals[sink.index()].items;
+        if items > limits.max_items {
             self.conn.execute(
-                "DELETE FROM outbox WHERE id IN (SELECT id FROM outbox ORDER BY id LIMIT ?1)",
-                [self.items - limits.max_items],
+                "DELETE FROM outbox WHERE id IN
+                 (SELECT id FROM outbox WHERE sink = ?1 ORDER BY id LIMIT ?2)",
+                params![sink.name(), items - limits.max_items],
             )?;
             self.recount()?;
         }
-        if self.bytes <= limits.max_bytes {
+        let bytes = self.totals[sink.index()].bytes;
+        if bytes <= limits.max_bytes {
             return Ok(());
         }
-        let mut excess = self.bytes - limits.max_bytes;
+        let mut excess = bytes - limits.max_bytes;
         let mut last_dropped: Option<i64> = None;
         {
             let mut oldest_first = self
                 .conn
-                .prepare("SELECT id, bytes FROM outbox ORDER BY id")?;
-            let mut rows = oldest_first.query([])?;
+                .prepare("SELECT id, bytes FROM outbox WHERE sink = ?1 ORDER BY id")?;
+            let mut rows = oldest_first.query([sink.name()])?;
             while let Some(row) = rows.next()? {
                 last_dropped = Some(row.get(0)?);
                 let bytes: u64 = row.get(1)?;
@@ -122,8 +148,10 @@ impl Inner {
             }
         }
         if let Some(id) = last_dropped {
-            self.conn
-                .execute("DELETE FROM outbox WHERE id <= ?1", [id])?;
+            self.conn.execute(
+                "DELETE FROM outbox WHERE sink = ?1 AND id <= ?2",
+                params![sink.name(), id],
+            )?;
         }
         self.recount()
     }
@@ -156,8 +184,7 @@ impl Outbox {
         conn.execute_batch(SCHEMA)?;
         let mut inner = Inner {
             conn,
-            items: 0,
-            bytes: 0,
+            totals: Default::default(),
         };
         inner.recount()?;
         Ok(Self {
@@ -174,8 +201,8 @@ impl Outbox {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Adds an item to the back of the queue, dropping the oldest items if
-    /// that takes the queue over its limits.
+    /// Adds an item to the back of the queue, dropping the oldest items
+    /// for the same sink if that takes them over the limits.
     pub fn push(&self, sink: Sink, body: &str) -> Result<()> {
         let mut inner = self.inner();
         let bytes = body.len() as u64;
@@ -183,10 +210,11 @@ impl Outbox {
             "INSERT INTO outbox (sink, body, bytes, queued_at) VALUES (?1, ?2, ?3, ?4)",
             params![sink.name(), body, bytes, crate::kb::now()],
         )?;
-        inner.items += 1;
-        inner.bytes += bytes;
-        if inner.items > self.limits.max_items || inner.bytes > self.limits.max_bytes {
-            inner.trim(self.limits)?;
+        let totals = &mut inner.totals[sink.index()];
+        totals.items += 1;
+        totals.bytes += bytes;
+        if totals.items > self.limits.max_items || totals.bytes > self.limits.max_bytes {
+            inner.trim(sink, self.limits)?;
         }
         Ok(())
     }
@@ -352,6 +380,42 @@ mod tests {
             bodies(&outbox.oldest(Sink::Eval, 0, 10).unwrap()),
             ["bbbb", "cccc"]
         );
+    }
+
+    #[test]
+    fn a_backlog_for_one_sink_never_drops_what_waits_for_the_other() {
+        let by_count = Limits {
+            max_items: 2,
+            max_bytes: u64::MAX,
+        };
+        let by_size = Limits {
+            max_items: u64::MAX,
+            max_bytes: 10,
+        };
+        for limits in [by_count, by_size] {
+            let outbox = Outbox::in_memory(limits).unwrap();
+            outbox.push(Sink::PostHog, "event").unwrap();
+            // Traces the evaluation system is not taking pile up.
+            for body in ["aaaa", "bbbb", "cccc", "dddd"] {
+                outbox.push(Sink::Eval, body).unwrap();
+            }
+            assert_eq!(
+                bodies(&outbox.oldest(Sink::PostHog, 0, 10).unwrap()),
+                ["event"]
+            );
+            assert_eq!(
+                bodies(&outbox.oldest(Sink::Eval, 0, 10).unwrap()),
+                ["cccc", "dddd"]
+            );
+        }
+    }
+
+    #[test]
+    fn the_sinks_share_the_documented_total_between_them() {
+        let each = Limits::default();
+        let sinks = Sink::ALL.len() as u64;
+        assert_eq!(each.max_items * sinks, 20_000);
+        assert_eq!(each.max_bytes * sinks, 50 * 1024 * 1024);
     }
 
     #[test]

@@ -1,5 +1,7 @@
 //! Game profiles: the per-game configuration that makes SPECTRE modular.
 
+use std::path::{Path, PathBuf};
+
 use anyhow::{bail, Context, Result};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -73,6 +75,10 @@ pub struct Identification {
     /// What a trait is called in this game ("evidence").
     pub trait_noun: String,
     pub entity_wiki_category: String,
+    /// Wiki pages in the entity category that are not entities (an overview
+    /// page, for instance), by title.
+    #[serde(default)]
+    pub non_entity_titles: Vec<String>,
     pub trait_selector: String,
     pub traits: Vec<Trait>,
     /// Traits an entity shows in addition to the ones listed on its page.
@@ -138,25 +144,85 @@ impl GameProfile {
     }
 }
 
-/// Every known profile: built-in ones, then user ones overriding by id.
-pub fn all_profiles() -> Result<Vec<GameProfile>> {
-    let mut profiles = Vec::new();
+/// The profiles that loaded, and what went wrong with the ones that did not.
+#[derive(Debug, Default)]
+pub struct LoadedProfiles {
+    /// Built-in profiles, then user ones overriding by id.
+    pub profiles: Vec<GameProfile>,
+    /// One line per profile (or folder) that could not be read, naming it.
+    pub problems: Vec<String>,
+}
+
+/// Loads every profile on its own, so that a mistake in one file costs only
+/// that file: the built-in games and the other user profiles keep working.
+pub fn load_profiles() -> LoadedProfiles {
+    let mut loaded = LoadedProfiles::default();
     for text in BUILT_IN {
-        profiles.push(GameProfile::parse(text).context("built-in game profile")?);
-    }
-    let dir = paths::user_games_dir()?;
-    for entry in std::fs::read_dir(&dir)? {
-        let path = entry?.path();
-        if path.extension().and_then(|ext| ext.to_str()) != Some("toml") {
-            continue;
+        match GameProfile::parse(text) {
+            Ok(profile) => loaded.profiles.push(profile),
+            Err(err) => loaded
+                .problems
+                .push(format!("built-in game profile: {err:#}")),
         }
-        let text = std::fs::read_to_string(&path)?;
-        let profile = GameProfile::parse(&text)
-            .with_context(|| format!("game profile {}", path.display()))?;
-        profiles.retain(|existing: &GameProfile| existing.id != profile.id);
-        profiles.push(profile);
     }
-    Ok(profiles)
+    match paths::user_games_dir() {
+        Ok(dir) => load_user_profiles(&dir, &mut loaded),
+        Err(err) => loaded.problems.push(format!("user game profiles: {err:#}")),
+    }
+    loaded
+}
+
+fn load_user_profiles(dir: &Path, loaded: &mut LoadedProfiles) {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) => {
+            loaded
+                .problems
+                .push(format!("reading {}: {err}", dir.display()));
+            return;
+        }
+    };
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|entry| match entry {
+            Ok(entry) => Some(entry.path()),
+            Err(err) => {
+                loaded
+                    .problems
+                    .push(format!("reading {}: {err}", dir.display()));
+                None
+            }
+        })
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("toml"))
+        .collect();
+    // Folder order is not defined; two user files with one id must not take
+    // turns winning.
+    files.sort();
+    for path in files {
+        let parsed = std::fs::read_to_string(&path)
+            .map_err(anyhow::Error::from)
+            .and_then(|text| GameProfile::parse(&text));
+        match parsed {
+            Ok(profile) => {
+                // Only a profile that is valid replaces the one it overrides.
+                loaded.profiles.retain(|existing| existing.id != profile.id);
+                loaded.profiles.push(profile);
+            }
+            Err(err) => loaded
+                .problems
+                .push(format!("game profile {}: {err:#}", path.display())),
+        }
+    }
+}
+
+/// Every usable profile: built-in ones, then user ones overriding by id.
+/// Profiles that cannot be read are left out and reported on standard error;
+/// call [`load_profiles`] to get the problems instead.
+pub fn all_profiles() -> Result<Vec<GameProfile>> {
+    let loaded = load_profiles();
+    for problem in &loaded.problems {
+        eprintln!("skipped {problem}");
+    }
+    Ok(loaded.profiles)
 }
 
 pub fn load_profile(id: &str) -> Result<GameProfile> {
@@ -189,5 +255,86 @@ mod tests {
             Some("ghosts")
         );
         assert_eq!(profile.categorize("Potato", &[]), None);
+    }
+
+    #[test]
+    fn the_built_in_profile_names_the_pages_that_are_not_entities() {
+        let profile = GameProfile::parse(BUILT_IN[0]).unwrap();
+        assert_eq!(
+            profile.identification.unwrap().non_entity_titles,
+            vec!["Ghost", "Ghost Model"]
+        );
+    }
+
+    fn built_in_only() -> LoadedProfiles {
+        LoadedProfiles {
+            profiles: vec![GameProfile::parse(BUILT_IN[0]).unwrap()],
+            problems: Vec::new(),
+        }
+    }
+
+    fn temp_games_dir() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("spectre-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    const OTHER_GAME: &str = "id = \"other\"\nname = \"Other\"\nprocess_names = [\"other.exe\"]\n";
+
+    #[test]
+    fn a_bad_user_profile_is_skipped_and_reported() {
+        let dir = temp_games_dir();
+        std::fs::write(dir.join("broken.toml"), "id = \"broken").unwrap();
+        std::fs::write(dir.join("other.toml"), OTHER_GAME).unwrap();
+        std::fs::write(dir.join("notes.txt"), "not a profile").unwrap();
+        let mut loaded = built_in_only();
+        load_user_profiles(&dir, &mut loaded);
+        let ids: Vec<_> = loaded.profiles.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, vec!["phasmophobia", "other"]);
+        assert_eq!(loaded.problems.len(), 1);
+        assert!(loaded.problems[0].contains("broken.toml"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_bad_override_leaves_the_built_in_game_in_place() {
+        let dir = temp_games_dir();
+        // Parses as TOML but is not a usable profile: no process names.
+        std::fs::write(
+            dir.join("phasmophobia.toml"),
+            "id = \"phasmophobia\"\nname = \"Mine\"\nprocess_names = []\n",
+        )
+        .unwrap();
+        let mut loaded = built_in_only();
+        load_user_profiles(&dir, &mut loaded);
+        assert_eq!(loaded.profiles.len(), 1);
+        assert_eq!(loaded.profiles[0].name, "Phasmophobia");
+        assert_eq!(loaded.problems.len(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_valid_user_profile_still_overrides_the_built_in_one() {
+        let dir = temp_games_dir();
+        std::fs::write(
+            dir.join("phasmophobia.toml"),
+            "id = \"phasmophobia\"\nname = \"Mine\"\nprocess_names = [\"p.exe\"]\n",
+        )
+        .unwrap();
+        let mut loaded = built_in_only();
+        load_user_profiles(&dir, &mut loaded);
+        assert_eq!(loaded.profiles.len(), 1);
+        assert_eq!(loaded.profiles[0].name, "Mine");
+        assert!(loaded.problems.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_games_folder_keeps_the_built_in_games() {
+        let dir = temp_games_dir().join("gone");
+        let mut loaded = built_in_only();
+        load_user_profiles(&dir, &mut loaded);
+        assert_eq!(loaded.profiles.len(), 1);
+        assert_eq!(loaded.problems.len(), 1);
     }
 }

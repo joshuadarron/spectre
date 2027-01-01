@@ -45,16 +45,31 @@ use transport::{Http, Transport};
 /// Where the privacy policy is published.
 pub const PRIVACY_URL: &str = "https://joshuadarron.github.io/spectre/privacy.html";
 
-/// How long new items are left to gather before a pass, so a question's
-/// handful of events goes out as one batch.
-const GATHER: Duration = Duration::from_secs(3);
-/// A pass is made this often even when nothing new was queued, to retry
-/// what an earlier pass could not deliver.
-const IDLE_INTERVAL: Duration = Duration::from_secs(60);
-/// The wait after a sink could not be reached, doubled each time up to the
-/// longest wait.
-const FIRST_BACKOFF: Duration = Duration::from_secs(30);
-const LONGEST_BACKOFF: Duration = Duration::from_secs(30 * 60);
+/// How the sender spaces its passes to one sink.
+#[derive(Debug, Clone, Copy)]
+struct Pace {
+    /// How long new items are left to gather before a pass, so a question's
+    /// handful of events goes out as one batch.
+    gather: Duration,
+    /// A pass is made this often even when nothing new was queued, to retry
+    /// what an earlier pass could not deliver.
+    idle_interval: Duration,
+    /// The wait after the sink could not be reached, doubled each time up
+    /// to the longest wait.
+    first_backoff: Duration,
+    longest_backoff: Duration,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self {
+            gather: Duration::from_secs(3),
+            idle_interval: Duration::from_secs(60),
+            first_backoff: Duration::from_secs(30),
+            longest_backoff: Duration::from_secs(30 * 60),
+        }
+    }
+}
 
 /// What telemetry needs to know from settings: whether it may send, and
 /// the handful of settings that go out as properties. No setting that
@@ -107,15 +122,35 @@ pub struct Telemetry {
     outbox: Outbox,
     context: RwLock<Context>,
     machine: RwLock<Machine>,
-    /// Wakes the sender when something is queued.
-    wake: Notify,
-    /// Held for the length of a pass, so the background sender and the
-    /// flush on exit never send the same items twice.
-    draining: tokio::sync::Mutex<()>,
+    /// Wakes a sink's sender when something is queued for it. One per
+    /// sink, as is everything else about sending: see [`Telemetry::run`].
+    wake: [Notify; Sink::ALL.len()],
+    /// Held for the length of a pass to one sink, so the background sender
+    /// and the flush on exit never send the same items twice.
+    draining: [tokio::sync::Mutex<()>; Sink::ALL.len()],
     started: Instant,
 }
 
 impl Telemetry {
+    /// Puts the parts together and makes the outbox agree with the
+    /// player's answer: unless it is yes, whatever an earlier run left
+    /// queued is thrown away before anything else can happen to it. That
+    /// covers a run that died, or failed, between saving a "no" and
+    /// emptying the queue.
+    pub fn start(
+        config: Config,
+        install_id: String,
+        outbox: Outbox,
+        context: Context,
+        machine: Machine,
+    ) -> Result<Self> {
+        let telemetry = Self::new(config, install_id, outbox, context, machine);
+        if !telemetry.is_sharing() {
+            telemetry.outbox.clear()?;
+        }
+        Ok(telemetry)
+    }
+
     /// Puts the parts together. Nothing is read from disk or sent.
     pub fn new(
         config: Config,
@@ -131,8 +166,8 @@ impl Telemetry {
             outbox,
             context: RwLock::new(context),
             machine: RwLock::new(machine),
-            wake: Notify::new(),
-            draining: tokio::sync::Mutex::new(()),
+            wake: Default::default(),
+            draining: Default::default(),
             started: Instant::now(),
         }
     }
@@ -167,17 +202,53 @@ impl Telemetry {
         self.started.elapsed().as_secs()
     }
 
-    /// Takes on new settings. When the player has just withdrawn their
-    /// agreement, everything not yet sent is thrown away with it.
+    /// Takes on new settings and makes the outbox agree with them. The
+    /// rule is on the state, not on the change: whenever the answer is not
+    /// yes the queue is emptied, whether or not this process ever saw a
+    /// yes, and a failure to empty it is the caller's to report. A "no"
+    /// takes effect even then: nothing more is queued or sent. The queue
+    /// is emptied on the way into a yes as well, so nothing an earlier
+    /// clear failed to remove can be sent under the new agreement; if that
+    /// fails the yes is not taken on, and nothing is sent.
     pub fn configure(&self, settings: &Settings) -> Result<()> {
-        let was_sharing = self.is_sharing();
-        *self
+        // Held across the clear: `queue` adds under the same lock, so no
+        // item can slip in between the answer changing and the clear.
+        let mut context = self
             .context
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Context::from_settings(settings);
-        if was_sharing && !self.is_sharing() {
-            self.outbox.clear()?;
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let was_sharing = context.share_usage == Some(true);
+        let new = Context::from_settings(settings);
+        if new.share_usage == Some(true) {
+            // Emptied before sharing is switched on, never after: a queue
+            // that cannot be emptied must not meet a sender that may send.
+            if !was_sharing {
+                self.outbox.clear()?;
+            }
+            *context = new;
+            return Ok(());
         }
+        // Switched off before the clear, so that a clear that fails still
+        // leaves nothing being queued or sent.
+        *context = new;
+        self.outbox.clear()?;
+        Ok(())
+    }
+
+    /// Adds an item to the outbox if the player is sharing, and wakes the
+    /// sink's sender. The answer is read and the item added under one lock,
+    /// so an item is never added after a "no" has emptied the queue.
+    fn queue(&self, sink: Sink, body: &str) -> Result<()> {
+        let context = self
+            .context
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if context.share_usage != Some(true) {
+            return Ok(());
+        }
+        self.outbox.push(sink, body)?;
+        drop(context);
+        self.wake[sink.index()].notify_one();
         Ok(())
     }
 
@@ -238,9 +309,7 @@ impl Telemetry {
             all.extend(own);
         }
         let body = posthog::capture(name, &self.install_id, all, &sender::now());
-        self.outbox.push(Sink::PostHog, &body.to_string())?;
-        self.wake.notify_one();
-        Ok(())
+        self.queue(Sink::PostHog, &body.to_string())
     }
 
     /// Queues one question's trace for the evaluation system and the
@@ -270,9 +339,7 @@ impl Telemetry {
                 machine: &self.machine(),
                 trace,
             };
-            self.outbox
-                .push(Sink::Eval, &serde_json::to_string(&envelope)?)?;
-            self.wake.notify_one();
+            self.queue(Sink::Eval, &serde_json::to_string(&envelope)?)?;
         }
         for (name, properties) in posthog::question_events(trace, &trace_id) {
             self.event(name, properties)?;
@@ -280,26 +347,60 @@ impl Telemetry {
         Ok(())
     }
 
-    /// Makes one pass over the outbox with `transport`. Does nothing while
-    /// the player is not sharing.
+    /// Makes one pass over the outbox with `transport`, to both sinks at
+    /// once so neither waits for the other. Does nothing while the player
+    /// is not sharing.
     pub async fn drain(&self, transport: &impl Transport) -> Result<sender::Pass> {
-        let _one_at_a_time = self.draining.lock().await;
+        let (events, traces) = tokio::join!(
+            self.drain_sink(transport, Sink::PostHog),
+            self.drain_sink(transport, Sink::Eval),
+        );
+        Ok(events?.and(traces?))
+    }
+
+    /// Makes one pass over what is queued for `sink`.
+    pub async fn drain_sink(&self, transport: &impl Transport, sink: Sink) -> Result<sender::Pass> {
+        let _one_at_a_time = self.draining[sink.index()].lock().await;
         if !self.is_sharing() {
             return Ok(sender::Pass::default());
         }
-        sender::drain(&self.outbox, &self.config, transport, || self.is_sharing()).await
+        sender::drain(&self.outbox, &self.config, transport, sink, || {
+            self.is_sharing()
+        })
+        .await
     }
 
-    /// Sends what is queued for as long as the app runs: a pass shortly
-    /// after anything is queued, and a retry now and then otherwise, with
-    /// longer and longer waits while a sink cannot be reached.
+    fn has(&self, sink: Sink) -> bool {
+        match sink {
+            Sink::PostHog => self.config.posthog.is_some(),
+            Sink::Eval => self.config.eval.is_some(),
+        }
+    }
+
+    /// Sends what is queued for as long as the app runs. Each sink has its
+    /// own sender with its own waits, so a sink that cannot be reached
+    /// never holds up delivery to the other.
     pub async fn run(&self, transport: &impl Transport) {
-        if !self.config.has_sink() {
+        self.run_at(transport, Pace::default()).await;
+    }
+
+    async fn run_at(&self, transport: &impl Transport, pace: Pace) {
+        tokio::join!(
+            self.run_sink(transport, Sink::PostHog, pace),
+            self.run_sink(transport, Sink::Eval, pace),
+        );
+    }
+
+    /// One sink's sender: a pass shortly after anything is queued for it,
+    /// and a retry now and then otherwise, with longer and longer waits
+    /// while it cannot be reached.
+    async fn run_sink(&self, transport: &impl Transport, sink: Sink, pace: Pace) {
+        if !self.has(sink) {
             return;
         }
-        let mut backoff = FIRST_BACKOFF;
+        let mut backoff = pace.first_backoff;
         loop {
-            let pass = self.drain(transport).await;
+            let pass = self.drain_sink(transport, sink).await;
             let is_unreachable = match pass {
                 Ok(pass) => pass.is_unreachable,
                 Err(err) => {
@@ -309,12 +410,13 @@ impl Telemetry {
             };
             if is_unreachable {
                 tokio::time::sleep(backoff).await;
-                backoff = (backoff * 2).min(LONGEST_BACKOFF);
+                backoff = (backoff * 2).min(pace.longest_backoff);
                 continue;
             }
-            backoff = FIRST_BACKOFF;
-            let _ = tokio::time::timeout(IDLE_INTERVAL, self.wake.notified()).await;
-            tokio::time::sleep(GATHER).await;
+            backoff = pace.first_backoff;
+            let woken = self.wake[sink.index()].notified();
+            let _ = tokio::time::timeout(pace.idle_interval, woken).await;
+            tokio::time::sleep(pace.gather).await;
         }
     }
 
@@ -339,15 +441,16 @@ fn report(doing: &str, err: &anyhow::Error) {
     eprintln!("telemetry: {doing} failed: {err:#}");
 }
 
-/// Opens this install's telemetry from the files in the data folder.
+/// Opens this install's telemetry from the files in the data folder. Unless
+/// the player's answer is yes, anything left queued there is discarded.
 pub fn open(settings: &Settings) -> Result<Telemetry> {
-    Ok(Telemetry::new(
+    Telemetry::start(
         Config::from_build(),
         install::install_id()?,
         Outbox::open(&paths::telemetry_outbox_file()?, Limits::default())?,
         Context::from_settings(settings),
         Machine::detect(),
-    ))
+    )
 }
 
 /// Sets up telemetry for this process. Until this is called, and if it
@@ -387,15 +490,32 @@ pub fn trace(trace: &Trace, kb_version: impl FnOnce() -> Option<String>) {
     }
 }
 
-/// Takes on changed settings, the answer to the sharing question among
-/// them. Withdrawing agreement discards everything unsent.
+/// Takes on changed settings. For a change to the answer to the sharing
+/// question use [`try_configure`], which says when it could not be applied.
 pub fn configure(settings: &Settings) {
-    let Some(telemetry) = GLOBAL.get() else {
-        return;
-    };
-    if let Err(err) = telemetry.configure(settings) {
+    if let Err(err) = try_configure(settings) {
         report("applying settings", &err);
     }
+}
+
+/// Takes on changed settings, the answer to the sharing question among
+/// them. Whenever that answer is not yes, everything unsent is discarded,
+/// and an error here means it may not have been: the caller must not tell
+/// the player that it was.
+pub fn try_configure(settings: &Settings) -> Result<()> {
+    if let Some(telemetry) = GLOBAL.get() {
+        return telemetry.configure(settings);
+    }
+    if settings.share_usage == Some(true) {
+        return Ok(());
+    }
+    // Telemetry could not be set up in this process, but the queue an
+    // earlier run left on disk is still there to be emptied.
+    let path = paths::telemetry_outbox_file()?;
+    if path.is_file() {
+        Outbox::open(&path, Limits::default())?.clear()?;
+    }
+    Ok(())
 }
 
 /// Records the primary display's and the overlay window's size, in
@@ -445,6 +565,11 @@ pub async fn flush(timeout: Duration) {
 
 /// Reads the state of telemetry straight from the data folder, without
 /// setting it up for this process: for `spectre-kb telemetry status`.
+///
+/// This is not a pure read. Like every other way of opening the outbox it
+/// holds to the rule that the queue is empty unless the player's answer is
+/// yes: when `settings` do not say yes, whatever an earlier run left queued
+/// is discarded here, and an error is returned if it could not be.
 pub fn status(settings: &Settings) -> Result<Status> {
     open(settings)?.status()
 }
@@ -490,6 +615,60 @@ mod tests {
                     status: 200,
                     body: String::new(),
                 }))
+        }
+    }
+
+    /// A network on which the evaluation webhook is dead and PostHog works.
+    #[derive(Default)]
+    struct EvalDown {
+        posted: Mutex<Vec<Request>>,
+    }
+
+    impl EvalDown {
+        fn posts_to(&self, url: &str) -> usize {
+            let posted = self.posted.lock().unwrap();
+            posted.iter().filter(|request| request.url == url).count()
+        }
+    }
+
+    impl Transport for EvalDown {
+        async fn post(&self, request: Request) -> Result<Reply, String> {
+            let is_eval = request.url == EVAL_URL;
+            self.posted.lock().unwrap().push(request);
+            if is_eval {
+                return Err("connection refused".into());
+            }
+            Ok(Reply {
+                status: 200,
+                body: String::new(),
+            })
+        }
+    }
+
+    const POSTHOG_URL: &str = "https://ph.example/batch/";
+    const EVAL_URL: &str = "https://rr.example/webhook";
+
+    /// Waits for `is_so`, and fails the test if it takes longer than any
+    /// working sender would.
+    async fn until(what: &str, is_so: impl Fn() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !is_so() {
+            assert!(Instant::now() < deadline, "timed out waiting until {what}");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
+    /// An outbox in a file of its own in the temp folder, and the file.
+    fn outbox_file() -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("spectre-test-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("outbox.sqlite")
+    }
+
+    fn answered(share_usage: Option<bool>) -> Settings {
+        Settings {
+            share_usage,
+            ..Settings::default()
         }
     }
 
@@ -623,6 +802,178 @@ mod tests {
         let pass = block_on(telemetry.drain(&network)).unwrap();
         assert_eq!(pass.delivered, 0);
         assert!(network.posted().is_empty());
+    }
+
+    #[test]
+    fn the_queue_is_emptied_whenever_the_answer_is_not_yes() {
+        // Not only when a yes turns into a no in this process: here the
+        // process never saw a yes, as after a crash between saving the
+        // "no" and emptying the queue.
+        for answer in [None, Some(false)] {
+            let telemetry = telemetry(both_sinks(), answer);
+            telemetry.outbox().push(Sink::PostHog, "left over").unwrap();
+            telemetry.outbox().push(Sink::Eval, "left over").unwrap();
+            telemetry.configure(&answered(answer)).unwrap();
+            assert_eq!(telemetry.outbox().depth().unwrap(), Depth::default());
+        }
+    }
+
+    #[test]
+    fn starting_without_a_yes_discards_what_an_earlier_run_left_queued() {
+        for answer in [None, Some(false)] {
+            let path = outbox_file();
+            {
+                let earlier = Outbox::open(&path, Limits::default()).unwrap();
+                earlier.push(Sink::PostHog, "left over").unwrap();
+                earlier.push(Sink::Eval, "left over").unwrap();
+            }
+            let telemetry = Telemetry::start(
+                both_sinks(),
+                "install-1".into(),
+                Outbox::open(&path, Limits::default()).unwrap(),
+                Context::from_settings(&answered(answer)),
+                Machine::default(),
+            )
+            .unwrap();
+            assert_eq!(telemetry.outbox().depth().unwrap(), Depth::default());
+            drop(telemetry);
+            let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        }
+    }
+
+    #[test]
+    fn starting_with_a_yes_keeps_what_an_earlier_run_left_queued() {
+        let outbox = Outbox::in_memory(Limits::default()).unwrap();
+        outbox.push(Sink::PostHog, "unsent").unwrap();
+        let telemetry = Telemetry::start(
+            both_sinks(),
+            "install-1".into(),
+            outbox,
+            Context::from_settings(&answered(Some(true))),
+            Machine::default(),
+        )
+        .unwrap();
+        assert_eq!(telemetry.outbox().depth().unwrap().posthog, 1);
+        // Nor does saving some other setting while sharing discard it.
+        telemetry.configure(&answered(Some(true))).unwrap();
+        assert_eq!(telemetry.outbox().depth().unwrap().posthog, 1);
+    }
+
+    #[test]
+    fn saying_yes_never_sends_what_was_queued_before_it() {
+        let telemetry = telemetry(both_sinks(), Some(false));
+        // Something an earlier clear failed to remove.
+        telemetry.outbox().push(Sink::PostHog, "left over").unwrap();
+        telemetry.configure(&answered(Some(true))).unwrap();
+        assert_eq!(telemetry.outbox().depth().unwrap(), Depth::default());
+
+        let network = Scripted::default();
+        block_on(telemetry.drain(&network)).unwrap();
+        assert!(network.posted().is_empty());
+    }
+
+    #[test]
+    fn a_queue_that_cannot_be_emptied_is_reported_to_the_caller() {
+        let path = outbox_file();
+        let telemetry = Telemetry::new(
+            both_sinks(),
+            "install-1".into(),
+            Outbox::open(&path, Limits::default()).unwrap(),
+            Context::from_settings(&answered(Some(true))),
+            Machine::default(),
+        );
+        telemetry.event("app_started", json!({})).unwrap();
+        // Breaks the queue under it, so the clear has to fail.
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch("ALTER TABLE outbox RENAME TO broken")
+            .unwrap();
+
+        assert!(telemetry.configure(&answered(Some(false))).is_err());
+        // The "no" holds all the same: nothing more is queued or sent.
+        assert!(!telemetry.is_sharing());
+        let network = Scripted::default();
+        block_on(telemetry.drain(&network)).unwrap();
+        assert!(network.posted().is_empty());
+        drop(telemetry);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_yes_is_not_taken_on_when_the_queue_cannot_be_emptied_first() {
+        let path = outbox_file();
+        let telemetry = Telemetry::new(
+            both_sinks(),
+            "install-1".into(),
+            Outbox::open(&path, Limits::default()).unwrap(),
+            Context::from_settings(&answered(Some(false))),
+            Machine::default(),
+        );
+        // Something an earlier clear failed to remove, in a queue that
+        // still cannot be cleared: deletes fail, reads work.
+        telemetry.outbox().push(Sink::PostHog, "left over").unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "CREATE TRIGGER keep BEFORE DELETE ON outbox
+                 BEGIN SELECT RAISE(ABORT, 'no deleting'); END",
+            )
+            .unwrap();
+
+        assert!(telemetry.configure(&answered(Some(true))).is_err());
+        assert!(!telemetry.is_sharing());
+        let network = Scripted::default();
+        block_on(telemetry.drain(&network)).unwrap();
+        assert!(network.posted().is_empty());
+        drop(telemetry);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_dead_evaluation_webhook_does_not_slow_delivery_to_posthog() {
+        let telemetry = telemetry(both_sinks(), Some(true));
+        telemetry.trace(&question(), || None).unwrap();
+        let network = EvalDown::default();
+        // The webhook's wait is far longer than the test allows, so events
+        // only get out in time if they do not share it.
+        let pace = Pace {
+            gather: Duration::from_millis(5),
+            idle_interval: Duration::from_secs(600),
+            first_backoff: Duration::from_secs(600),
+            longest_backoff: Duration::from_secs(600),
+        };
+        let posthog_is_empty = || telemetry.outbox().depth().unwrap().posthog == 0;
+        block_on(async {
+            tokio::select! {
+                _ = telemetry.run_at(&network, pace) => unreachable!("the sender never stops"),
+                _ = async {
+                    until("the first pass is over", || {
+                        posthog_is_empty() && network.posts_to(EVAL_URL) == 1
+                    })
+                    .await;
+                    // Queued while the webhook's sender is waiting to retry.
+                    telemetry.event("chat_log_opened", json!({})).unwrap();
+                    until("the later event is delivered", posthog_is_empty).await;
+                } => {}
+            }
+        });
+        assert_eq!(network.posts_to(POSTHOG_URL), 2);
+        // The trace was not lost and not retried early.
+        assert_eq!(network.posts_to(EVAL_URL), 1);
+        assert_eq!(telemetry.outbox().depth().unwrap().eval, 1);
+    }
+
+    #[test]
+    fn one_sink_being_unreachable_is_not_reported_for_the_other() {
+        let telemetry = telemetry(both_sinks(), Some(true));
+        telemetry.trace(&question(), || None).unwrap();
+        let network = EvalDown::default();
+        let events = block_on(telemetry.drain_sink(&network, Sink::PostHog)).unwrap();
+        assert!(!events.is_unreachable);
+        assert!(events.delivered > 0);
+        let traces = block_on(telemetry.drain_sink(&network, Sink::Eval)).unwrap();
+        assert!(traces.is_unreachable);
+        assert_eq!(traces.delivered, 0);
     }
 
     #[test]

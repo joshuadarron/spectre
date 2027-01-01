@@ -126,6 +126,45 @@ const EMBED_BATCH: usize = 32;
 /// At most this many chunks of one source in a result, so a single long page
 /// cannot crowd out a second opinion.
 const MAX_PER_SOURCE: usize = 3;
+/// Prefix of the `embedding_model` value while a reindex is under way. It is
+/// followed by the model being moved to.
+const REINDEXING: &str = "reindexing:";
+
+/// Whether a knowledge base's vectors can be searched with the configured
+/// embedding model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IndexState {
+    /// Every vector comes from the configured model, or there are none yet.
+    Current,
+    /// The vectors come from another model.
+    OtherModel { stored: String },
+    /// A reindex towards `target` stopped part-way, so the vectors come
+    /// from two models.
+    Interrupted { target: String },
+}
+
+impl IndexState {
+    /// Reads the state from the stored `embedding_model` value.
+    pub fn of(stored: Option<&str>, configured: &str) -> Self {
+        match stored {
+            Some(stored) => match stored.strip_prefix(REINDEXING) {
+                Some(target) => Self::Interrupted {
+                    target: target.to_string(),
+                },
+                None if stored != configured => Self::OtherModel {
+                    stored: stored.to_string(),
+                },
+                None => Self::Current,
+            },
+            None => Self::Current,
+        }
+    }
+
+    /// True when nothing can be searched or added until a reindex finishes.
+    pub fn needs_reindex(&self) -> bool {
+        *self != Self::Current
+    }
+}
 
 impl KnowledgeBase {
     pub fn open(game_id: &str, ollama: Ollama, embedding_model: &str) -> Result<Self> {
@@ -137,16 +176,31 @@ impl KnowledgeBase {
         })
     }
 
+    /// How the stored vectors stand against the configured embedding model.
+    pub fn index_state(&self) -> Result<IndexState> {
+        Ok(IndexState::of(
+            self.store.meta("embedding_model")?.as_deref(),
+            &self.embedding_model,
+        ))
+    }
+
     /// Vectors from different models are not comparable, so a knowledge base
     /// is tied to the model that built it until it is reindexed.
     fn check_embedding_model(&self) -> Result<()> {
-        match self.store.meta("embedding_model")? {
-            Some(stored) if stored != self.embedding_model => bail!(
+        match self.index_state()? {
+            // Some chunks carry the new model's vectors and some the old
+            // one's, so no model's queries can be ranked against them all.
+            IndexState::Interrupted { target } => bail!(
+                "re-embedding this knowledge base with '{target}' was interrupted, so its \
+                 vectors come from two models. Run setup again, or `spectre-kb reindex`, to \
+                 finish it."
+            ),
+            IndexState::OtherModel { stored } => bail!(
                 "this knowledge base was embedded with '{stored}' but settings now say '{}'. \
-                 Run `spectre-kb reindex` to re-embed it.",
+                 Run setup again, or `spectre-kb reindex`, to re-embed it.",
                 self.embedding_model
             ),
-            _ => Ok(()),
+            IndexState::Current => Ok(()),
         }
     }
 
@@ -163,30 +217,72 @@ impl KnowledgeBase {
         Ok(embeddings)
     }
 
+    /// Remembers a document that was read and not stored, when it carries a
+    /// revision, so its collection can skip it until it is edited.
+    fn record_skipped(
+        &self,
+        document: &Document,
+        outcome: &str,
+        twin: Option<&SourceRow>,
+    ) -> Result<()> {
+        match &document.revision {
+            Some(revision) => self.store.record_skipped(
+                &document.uri,
+                document.origin.as_deref(),
+                revision,
+                outcome,
+                twin,
+            ),
+            None => Ok(()),
+        }
+    }
+
     /// Stores a document unless the same content is already present.
+    ///
+    /// Content and metadata are compared separately: text is embedded again
+    /// only when the content changed, while the revision and metadata handed
+    /// in are always saved. A field left empty keeps its stored value. A
+    /// document whose content was already stored comes back as
+    /// `Updated { chunks: 0 }` when its metadata was corrected.
     pub async fn ingest(&self, document: &Document) -> Result<Ingested> {
         self.check_embedding_model()?;
         let chunks = chunk_sections(&document.sections);
         if chunks.is_empty() {
+            self.record_skipped(document, "empty", None)?;
             return Ok(Ingested::Empty);
         }
         let hash = content_hash(document);
+        let body = body_hash(document);
         let now = now();
         let existing = self.store.source_by_uri(&document.uri)?;
         if let Some(existing) = &existing {
             if existing.content_hash == hash {
-                self.store.touch(existing.id, &now)?;
-                return Ok(Ingested::Unchanged);
+                // An empty field is not a correction: the stored value stays.
+                let differs =
+                    |new: &Option<String>, stored: &Option<String>| new.is_some() && new != stored;
+                let corrected = existing.kind != document.kind
+                    || existing.authority != document.authority
+                    || differs(&document.category, &existing.category)
+                    || differs(&document.game_version, &existing.game_version)
+                    || differs(&document.published_at, &existing.published_at);
+                self.store
+                    .update_metadata(existing.id, document, &body, &now)?;
+                return Ok(if corrected {
+                    Ingested::Updated { chunks: 0 }
+                } else {
+                    Ingested::Unchanged
+                });
             }
         }
-        if let Some(twin) = self.store.source_by_hash(&hash, &document.uri)? {
+        if let Some(twin) = self.store.duplicate_of(&hash, &body, &document.uri)? {
+            self.record_skipped(document, "duplicate", Some(&twin))?;
             return Ok(Ingested::Duplicate { of: twin.uri });
         }
         let embeddings = self.embed_documents(&document.title, &chunks).await?;
         let count = chunks.len();
         let embedded: Vec<(Chunk, Vec<f32>)> = chunks.into_iter().zip(embeddings).collect();
         self.store
-            .write_document(document, &hash, &now, &embedded)?;
+            .write_document(document, &hash, &body, &now, &embedded)?;
         self.store
             .set_meta("embedding_model", &self.embedding_model)?;
         Ok(if existing.is_some() {
@@ -202,6 +298,8 @@ impl KnowledgeBase {
         let rows = self.store.all_chunk_texts()?;
         let total = rows.len();
         let mut done = 0;
+        let stored = self.store.meta("embedding_model")?;
+        let mut marked = !needs_reindex_marker(stored.as_deref(), &self.embedding_model);
         for batch in rows.chunks(EMBED_BATCH) {
             let inputs: Vec<String> = batch
                 .iter()
@@ -212,6 +310,18 @@ impl KnowledgeBase {
             let embeddings = self.ollama.embed(&self.embedding_model, &inputs).await?;
             let updates: Vec<(i64, Vec<f32>)> =
                 batch.iter().map(|row| row.0).zip(embeddings).collect();
+            // Marked once the model has answered and before the first batch
+            // is replaced: from here a reindex that stops part-way leaves
+            // vectors from two models, and the old model's name must not
+            // vouch for them. A reindex that never got an embedding has
+            // changed nothing and locks nothing.
+            if !marked {
+                self.store.set_meta(
+                    "embedding_model",
+                    &format!("{REINDEXING}{}", self.embedding_model),
+                )?;
+                marked = true;
+            }
             self.store.set_embeddings(&updates)?;
             done += batch.len();
             progress(done, total);
@@ -467,6 +577,17 @@ fn fts_query(question: &str) -> String {
         .join(" OR ")
 }
 
+/// Whether a reindex to `target` has to mark the knowledge base as part-way
+/// before it replaces vectors. Not when the stored vectors already come from
+/// `target`: old and new are then comparable however far it gets. An earlier
+/// marker is left as it is.
+fn needs_reindex_marker(stored: Option<&str>, target: &str) -> bool {
+    match stored {
+        Some(stored) => stored != target && !stored.starts_with(REINDEXING),
+        None => true,
+    }
+}
+
 /// Task prefixes some embedding models are trained with.
 fn embedding_prefixes(model: &str) -> (&'static str, &'static str) {
     if model.starts_with("nomic-embed-text") {
@@ -486,6 +607,39 @@ fn embedding_text(prefix: &str, title: &str, section: &str, text: &str) -> Strin
     }
 }
 
+/// Identifies the text a document says, for finding the same content under
+/// another address. Titles and headings are left out because for files they
+/// come from the file name, and whitespace is evened out. Facts and the game
+/// version stay in: two patch notes with the same wording for different
+/// versions are not the same source.
+fn body_hash(document: &Document) -> String {
+    let mut hasher = Sha256::new();
+    for word in document
+        .sections
+        .iter()
+        .flat_map(|section| section.text.split_whitespace())
+    {
+        hasher.update(word.as_bytes());
+        hasher.update([b' ']);
+    }
+    for fact in &document.facts {
+        hasher.update([1]);
+        hasher.update(fact.subject.as_bytes());
+        hasher.update(fact.value.as_bytes());
+    }
+    hasher.update([2]);
+    hasher.update(
+        document
+            .game_version
+            .as_deref()
+            .unwrap_or_default()
+            .as_bytes(),
+    );
+    hex(hasher)
+}
+
+/// Identifies the whole document, title and headings included, for telling
+/// whether a stored source has changed.
 fn content_hash(document: &Document) -> String {
     let mut hasher = Sha256::new();
     hasher.update(document.title.as_bytes());
@@ -500,11 +654,103 @@ fn content_hash(document: &Document) -> String {
         hasher.update(fact.subject.as_bytes());
         hasher.update(fact.value.as_bytes());
     }
+    hex(hasher)
+}
+
+fn hex(hasher: Sha256) -> String {
     hasher
         .finalize()
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
+}
+
+/// A knowledge base in a database file of its own under the temp folder,
+/// with an Ollama address that cannot be reached: nothing here may embed.
+#[cfg(test)]
+pub(crate) mod testing {
+    use std::ops::Deref;
+    use std::path::PathBuf;
+
+    use super::*;
+
+    pub(crate) struct TempKb {
+        kb: Option<KnowledgeBase>,
+        dir: PathBuf,
+    }
+
+    impl TempKb {
+        pub(crate) fn new(embedding_model: &str) -> Self {
+            // Not an address at all, so a request fails before any
+            // connection is attempted.
+            Self::with_ollama(embedding_model, "no-network")
+        }
+
+        /// A knowledge base whose embeddings come from `ollama_url`, for
+        /// tests that stand a stub server there.
+        pub(crate) fn with_ollama(embedding_model: &str, ollama_url: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("spectre-kb-test-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let kb = KnowledgeBase {
+                store: Store::open(&dir.join("kb.sqlite")).unwrap(),
+                ollama: Ollama::new(ollama_url).unwrap(),
+                embedding_model: embedding_model.to_string(),
+            };
+            Self { kb: Some(kb), dir }
+        }
+
+        /// Stores a document as ingest would, with a made-up vector in
+        /// place of a real embedding.
+        pub(crate) fn dir(&self) -> &std::path::Path {
+            &self.dir
+        }
+
+        pub(crate) fn seed(&self, document: &Document) -> i64 {
+            let chunks: Vec<(Chunk, Vec<f32>)> = chunk_sections(&document.sections)
+                .into_iter()
+                .map(|chunk| (chunk, vec![1.0, 0.0]))
+                .collect();
+            self.store
+                .write_document(
+                    document,
+                    &content_hash(document),
+                    &body_hash(document),
+                    "2026-01-01T00:00:00Z",
+                    &chunks,
+                )
+                .unwrap()
+        }
+    }
+
+    impl Deref for TempKb {
+        type Target = KnowledgeBase;
+        fn deref(&self) -> &KnowledgeBase {
+            self.kb.as_ref().expect("open until dropped")
+        }
+    }
+
+    impl Drop for TempKb {
+        fn drop(&mut self) {
+            // The database has to be closed before its folder can go.
+            self.kb.take();
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    pub(crate) fn page(uri: &str, title: &str, text: &str) -> Document {
+        Document {
+            uri: uri.to_string(),
+            kind: "wiki".into(),
+            title: title.to_string(),
+            authority: "wiki".into(),
+            sections: vec![Section {
+                heading: title.to_string(),
+                text: text.to_string(),
+            }],
+            ..Document::default()
+        }
+    }
 }
 
 pub fn now() -> String {
@@ -513,7 +759,214 @@ pub fn now() -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::testing::{page, TempKb};
     use super::*;
+
+    fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(future)
+    }
+
+    #[test]
+    fn ingest_saves_a_new_revision_when_the_text_is_the_same() {
+        let kb = TempKb::new("model-a");
+        let mut document = page(
+            "https://wiki/Wraith",
+            "Wraith",
+            "A Wraith leaves no footprints.",
+        );
+        document.origin = Some("https://wiki/api.php".into());
+        document.revision = Some("1".into());
+        kb.seed(&document);
+
+        document.revision = Some("2".into());
+        assert_eq!(block_on(kb.ingest(&document)).unwrap(), Ingested::Unchanged);
+        let stored = kb.store.source_by_uri(&document.uri).unwrap().unwrap();
+        assert_eq!(stored.revision.as_deref(), Some("2"));
+        assert_eq!(
+            kb.store.stats().unwrap().chunks,
+            1,
+            "the text is not stored twice"
+        );
+    }
+
+    #[test]
+    fn ingest_saves_corrected_metadata_for_a_known_source() {
+        let kb = TempKb::new("model-a");
+        let mut document = page("file:///notes.txt", "notes", "Demons hunt early.");
+        document.authority = "user".into();
+        kb.seed(&document);
+
+        document.authority = "official".into();
+        document.category = Some("ghosts".into());
+        document.game_version = Some("0.9.0".into());
+        assert_eq!(
+            block_on(kb.ingest(&document)).unwrap(),
+            Ingested::Updated { chunks: 0 }
+        );
+        let stored = kb.store.source_by_uri(&document.uri).unwrap().unwrap();
+        assert_eq!(stored.authority, "official");
+        assert_eq!(stored.category.as_deref(), Some("ghosts"));
+        assert_eq!(stored.game_version.as_deref(), Some("0.9.0"));
+        assert_eq!(block_on(kb.ingest(&document)).unwrap(), Ingested::Unchanged);
+
+        // Read again with nothing to say about category or version: what is
+        // stored stays, and nothing counts as changed.
+        document.category = None;
+        document.game_version = None;
+        document.revision = None;
+        assert_eq!(block_on(kb.ingest(&document)).unwrap(), Ingested::Unchanged);
+        let stored = kb.store.source_by_uri(&document.uri).unwrap().unwrap();
+        assert_eq!(stored.category.as_deref(), Some("ghosts"));
+        assert_eq!(stored.game_version.as_deref(), Some("0.9.0"));
+    }
+
+    #[test]
+    fn ingest_records_the_revision_of_pages_it_does_not_store() {
+        let kb = TempKb::new("model-a");
+        kb.seed(&page("https://wiki/A", "A", "The same words."));
+
+        let mut twin = page("https://wiki/B", "B", "The same words.");
+        twin.origin = Some("https://wiki/api.php".into());
+        twin.revision = Some("7".into());
+        assert_eq!(
+            block_on(kb.ingest(&twin)).unwrap(),
+            Ingested::Duplicate {
+                of: "https://wiki/A".into()
+            }
+        );
+        let skipped = kb.store.skipped("https://wiki/B").unwrap().unwrap();
+        assert_eq!(skipped.revision, "7");
+        assert_eq!(skipped.outcome, "duplicate");
+        assert_eq!(skipped.twin.as_deref(), Some("https://wiki/A"));
+        let original = kb.store.source_by_uri("https://wiki/A").unwrap().unwrap();
+        assert_eq!(skipped.twin_hash, Some(original.content_hash));
+
+        let mut empty = page("https://wiki/C", "C", "  ");
+        empty.revision = Some("3".into());
+        assert_eq!(block_on(kb.ingest(&empty)).unwrap(), Ingested::Empty);
+        let skipped = kb.store.skipped("https://wiki/C").unwrap().unwrap();
+        assert_eq!(
+            (skipped.revision.as_str(), skipped.outcome.as_str()),
+            ("3", "empty")
+        );
+    }
+
+    #[test]
+    fn the_same_text_under_another_name_is_a_duplicate() {
+        let kb = TempKb::new("model-a");
+        let text = "Line one of the guide.\nLine two of the guide.";
+        kb.seed(&page("file:///guide.txt", "guide", text));
+
+        // A renamed copy: the title and heading follow the file name, and an
+        // editor changed the line endings on the way.
+        let copy = page(
+            "file:///guide%20(copy).txt",
+            "guide (copy)",
+            "Line one of the guide.\r\nLine two of the guide.\r\n",
+        );
+        assert_eq!(
+            block_on(kb.ingest(&copy)).unwrap(),
+            Ingested::Duplicate {
+                of: "file:///guide.txt".into()
+            }
+        );
+        assert_eq!(kb.store.stats().unwrap().sources, 1);
+    }
+
+    #[test]
+    fn the_same_wording_for_another_version_is_not_a_duplicate() {
+        let mut first = page("https://steam/1", "Hotfix v0.9.1", "Fixed some bugs.");
+        first.game_version = Some("0.9.1".into());
+        let mut second = page("https://steam/2", "Hotfix v0.9.2", "Fixed some bugs.");
+        second.game_version = Some("0.9.2".into());
+        assert_ne!(body_hash(&first), body_hash(&second));
+        // A changed title alone still counts as a change to a stored source.
+        let renamed = page("https://steam/1", "Hotfix", "Fixed some bugs.");
+        assert_ne!(content_hash(&first), content_hash(&renamed));
+    }
+
+    #[test]
+    fn an_interrupted_reindex_is_refused_under_either_model() {
+        let old = TempKb::new("model-a");
+        old.seed(&page("https://wiki/A", "A", "Some text."));
+        old.store.set_meta("embedding_model", "model-a").unwrap();
+
+        // The move to model-b stops at the first batch: Ollama cannot be reached.
+        let new = KnowledgeBase {
+            store: Store::open(&old.dir().join("kb.sqlite")).unwrap(),
+            ollama: Ollama::new("no-network").unwrap(),
+            embedding_model: "model-b".into(),
+        };
+        assert!(block_on(new.reindex(|_, _| {})).is_err());
+        // No embedding came back, so no vector changed and nothing is locked.
+        assert_eq!(
+            old.store.meta("embedding_model").unwrap().as_deref(),
+            Some("model-a")
+        );
+        let unchanged = page("https://wiki/A", "A", "Some text.");
+        assert_eq!(
+            block_on(old.ingest(&unchanged)).unwrap(),
+            Ingested::Unchanged
+        );
+
+        // What reindex writes once the first batch is about to be replaced.
+        old.store
+            .set_meta("embedding_model", &format!("{REINDEXING}model-b"))
+            .unwrap();
+        // Setting the old model again must not make the mix look whole.
+        let error = block_on(old.search("anything", 3, None)).unwrap_err();
+        assert!(error.to_string().contains("interrupted"), "{error}");
+        let error = block_on(new.ingest(&page("https://wiki/B", "B", "More text."))).unwrap_err();
+        assert!(error.to_string().contains("interrupted"), "{error}");
+    }
+
+    #[test]
+    fn the_index_state_names_a_mismatch_and_an_interrupted_reindex() {
+        assert_eq!(IndexState::of(None, "model-a"), IndexState::Current);
+        assert_eq!(
+            IndexState::of(Some("model-a"), "model-a"),
+            IndexState::Current
+        );
+        let other = IndexState::of(Some("model-a"), "model-b");
+        assert_eq!(
+            other,
+            IndexState::OtherModel {
+                stored: "model-a".into()
+            }
+        );
+        assert!(other.needs_reindex());
+        // Part-way stays part-way whichever model settings name now, even
+        // the one the reindex was moving to.
+        for configured in ["model-a", "model-b"] {
+            let state = IndexState::of(Some("reindexing:model-b"), configured);
+            assert_eq!(
+                state,
+                IndexState::Interrupted {
+                    target: "model-b".into()
+                }
+            );
+            assert!(state.needs_reindex());
+        }
+
+        let kb = TempKb::new("model-b");
+        kb.store.set_meta("embedding_model", "model-a").unwrap();
+        assert!(kb.index_state().unwrap().needs_reindex());
+    }
+
+    #[test]
+    fn a_reindex_is_marked_only_when_it_mixes_models() {
+        assert!(needs_reindex_marker(Some("model-a"), "model-b"));
+        assert!(needs_reindex_marker(None, "model-b"));
+        // Same model: vectors stay comparable however far it gets.
+        assert!(!needs_reindex_marker(Some("model-a"), "model-a"));
+        // Already part-way: the marker stays until a reindex finishes.
+        assert!(!needs_reindex_marker(Some("reindexing:model-b"), "model-b"));
+        assert!(!needs_reindex_marker(Some("reindexing:model-b"), "model-a"));
+    }
 
     #[test]
     fn versions_order_numerically() {

@@ -95,6 +95,9 @@ category = "updates"
 entity_noun = "ghost"
 trait_noun = "evidence"
 entity_wiki_category = "Ghosts"
+# Pages in that wiki category that are not ghosts: the overview page and the
+# page about how ghosts look.
+non_entity_titles = ["Ghost", "Ghost Model"]
 # CSS selector, relative to a wiki page, whose link titles name the traits.
 trait_selector = "aside.portable-infobox [data-source^='Evidence'] a"
 

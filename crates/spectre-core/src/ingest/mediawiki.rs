@@ -70,23 +70,144 @@ async fn list_pages(http: &reqwest::Client, api: &str) -> Result<Vec<PageInfo>> 
                 }
             }
         }
-        match body.get("continue").and_then(Value::as_object) {
-            Some(next) => {
-                continuation = next
-                    .iter()
-                    .map(|(key, value)| {
-                        let value = value
-                            .as_str()
-                            .map(str::to_string)
-                            .unwrap_or(value.to_string());
-                        (key.clone(), value)
-                    })
-                    .collect();
-            }
+        match continuation_of(&body) {
+            Some(next) => continuation = next,
             None => break,
         }
     }
+    // A wiki with no articles is not worth importing, and an answer that
+    // merely lacks its pages must not pass for one.
+    if pages.is_empty() {
+        bail!("the wiki listed no pages");
+    }
     Ok(pages.into_values().collect())
+}
+
+/// The parameters that fetch the next batch, when the API says there is one.
+fn continuation_of(body: &Value) -> Option<Vec<(String, String)>> {
+    let next = body.get("continue").and_then(Value::as_object)?;
+    Some(
+        next.iter()
+            .map(|(key, value)| {
+                let value = value
+                    .as_str()
+                    .map(str::to_string)
+                    .unwrap_or(value.to_string());
+                (key.clone(), value)
+            })
+            .collect(),
+    )
+}
+
+/// Titles of the articles in one category: the wiki's own list of which
+/// entities exist, independent of whether each page could be read.
+async fn list_category(http: &reqwest::Client, api: &str, category: &str) -> Result<Vec<String>> {
+    #[derive(Deserialize)]
+    struct Member {
+        title: String,
+    }
+    let category = format!("Category:{category}");
+    let mut titles = Vec::new();
+    let mut continuation: Vec<(String, String)> = Vec::new();
+    loop {
+        let mut request = http.get(api).query(&[
+            ("action", "query"),
+            ("format", "json"),
+            ("formatversion", "2"),
+            ("list", "categorymembers"),
+            ("cmtitle", category.as_str()),
+            ("cmnamespace", "0"),
+            ("cmlimit", "500"),
+        ]);
+        if !continuation.is_empty() {
+            request = request.query(&continuation);
+        }
+        let body: Value = request.send().await?.error_for_status()?.json().await?;
+        if let Some(error) = body.get("error") {
+            bail!("wiki API error: {error}");
+        }
+        if let Some(batch) = body.pointer("/query/categorymembers") {
+            titles.extend(
+                serde_json::from_value::<Vec<Member>>(batch.clone())?
+                    .into_iter()
+                    .map(|member| member.title),
+            );
+        }
+        match continuation_of(&body) {
+            Some(next) => continuation = next,
+            None => break,
+        }
+    }
+    Ok(titles)
+}
+
+/// Records which entities the wiki lists, so the identification table can be
+/// checked against it (see [`crate::kb::store::Store::entity_completeness`]).
+/// A listing that fails or comes back empty leaves the earlier record alone.
+async fn record_entities(
+    kb: &KnowledgeBase,
+    profile: &GameProfile,
+    http: &reqwest::Client,
+    api: &str,
+    exclude_titles: &[String],
+    report: &mut SyncReport,
+) -> Result<()> {
+    let Some(identification) = &profile.identification else {
+        return Ok(());
+    };
+    let category = &identification.entity_wiki_category;
+    let problem = match list_category(http, api, category).await {
+        Ok(titles) => {
+            let entities: Vec<String> = titles
+                .into_iter()
+                .filter(|title| !exclude_titles.contains(title))
+                .collect();
+            if !entities.is_empty() {
+                return kb.store.set_listed_entities(
+                    api,
+                    ENTITY_TRAITS,
+                    &entities,
+                    &crate::kb::now(),
+                );
+            }
+            "the wiki listed no pages in it".to_string()
+        }
+        Err(err) => format!("{err:#}"),
+    };
+    report
+        .failed
+        .push((format!("Category:{category}"), problem));
+    Ok(())
+}
+
+/// What an earlier sync settled for a page at this revision, if anything:
+/// the page is stored at it, or was read at it and not stored. Either way
+/// it need not be downloaded again until it is edited.
+fn settled(kb: &KnowledgeBase, uri: &str, revision: Option<&str>) -> Result<Option<Ingested>> {
+    let Some(revision) = revision else {
+        return Ok(None);
+    };
+    if let Some(stored) = kb.store.source_by_uri(uri)? {
+        if stored.revision.as_deref() == Some(revision) {
+            kb.store.touch(stored.id, &crate::kb::now())?;
+            return Ok(Some(Ingested::Unchanged));
+        }
+    }
+    let Some(skipped) = kb.store.skipped(uri)?.filter(|s| s.revision == revision) else {
+        return Ok(None);
+    };
+    Ok(match (skipped.outcome.as_str(), skipped.twin) {
+        ("empty", _) => Some(Ingested::Empty),
+        // Only while the other copy is stored exactly as it was then. Once
+        // it is gone or edited, this page may be the one to keep, so it is
+        // read again.
+        ("duplicate", Some(twin)) => kb
+            .store
+            .source_by_uri(&twin)?
+            .filter(|source| Some(&source.content_hash) == skipped.twin_hash.as_ref())
+            .map(|source| Ingested::Duplicate { of: source.uri }),
+        _ => None,
+    })
 }
 
 struct Rendered {
@@ -201,7 +322,8 @@ fn page_address(api: &str, page: &PageInfo) -> String {
 
 /// Brings the stored copy of a wiki in line with the live one: new and edited
 /// pages are (re)ingested, untouched pages are skipped by revision id, and
-/// pages that no longer exist are removed.
+/// pages that no longer exist are removed, within the limits of
+/// [`super::reconcile`].
 pub async fn sync(
     kb: &KnowledgeBase,
     profile: &GameProfile,
@@ -223,16 +345,18 @@ pub async fn sync(
         .filter(|page| only_title.is_none_or(|title| title == page.title))
         .collect();
     let total = wanted.len();
+    if only_title.is_none() {
+        // Before any page is read, so an import that stops part-way still
+        // knows what it was meant to hold.
+        record_entities(kb, profile, http, api, exclude_titles, &mut report).await?;
+    }
 
     for (index, page) in wanted.iter().enumerate() {
         let uri = page_address(api, page);
         let revision = page.lastrevid.map(|id| id.to_string());
-        if let Some(stored) = kb.store.source_by_uri(&uri)? {
-            if revision.is_some() && stored.revision == revision {
-                kb.store.touch(stored.id, &crate::kb::now())?;
-                report.unchanged += 1;
-                continue;
-            }
+        if let Some(outcome) = settled(kb, &uri, revision.as_deref())? {
+            report.count(&outcome);
+            continue;
         }
         progress(&format!("[{}/{total}] {}", index + 1, page.title));
         let outcome = async {
@@ -266,13 +390,7 @@ pub async fn sync(
 
     if only_title.is_none() {
         let live: Vec<String> = pages.iter().map(|page| page_address(api, page)).collect();
-        for stored in kb.store.sources_by_origin(api)? {
-            let excluded = exclude_titles.contains(&stored.title);
-            if excluded || !live.contains(&stored.uri) {
-                kb.store.remove_source(stored.id)?;
-                report.removed += 1;
-            }
-        }
+        super::reconcile(&kb.store, api, &live, exclude_titles, &mut report)?;
     }
     Ok(report)
 }
@@ -286,5 +404,140 @@ impl SyncReport {
             Ingested::Duplicate { .. } => self.duplicates += 1,
             Ingested::Empty => self.empty += 1,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kb::testing::{page, TempKb};
+
+    const WIKI: &str = "https://wiki.example/api.php";
+
+    fn wiki_page(title: &str, text: &str, revision: &str) -> Document {
+        let mut document = page(&format!("https://wiki.example/wiki/{title}"), title, text);
+        document.origin = Some(WIKI.into());
+        document.revision = Some(revision.into());
+        document
+    }
+
+    fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(future)
+    }
+
+    #[test]
+    fn a_page_is_read_again_only_when_its_revision_changes() {
+        let kb = TempKb::new("model-a");
+        let stored = wiki_page("Wraith", "A Wraith leaves no footprints.", "1");
+        kb.seed(&stored);
+        assert_eq!(
+            settled(&kb, &stored.uri, Some("1")).unwrap(),
+            Some(Ingested::Unchanged)
+        );
+        assert_eq!(settled(&kb, &stored.uri, Some("2")).unwrap(), None);
+        assert_eq!(settled(&kb, &stored.uri, None).unwrap(), None);
+
+        // The edit left the extracted text as it was. Ingest keeps the new
+        // revision, so the sync after this one does not download the page.
+        let mut edited = stored.clone();
+        edited.revision = Some("2".into());
+        block_on(kb.ingest(&edited)).unwrap();
+        assert_eq!(
+            settled(&kb, &stored.uri, Some("2")).unwrap(),
+            Some(Ingested::Unchanged)
+        );
+    }
+
+    #[test]
+    fn empty_and_duplicate_pages_are_not_read_again_at_the_same_revision() {
+        let kb = TempKb::new("model-a");
+        let original = wiki_page("Original", "The same words.", "1");
+        kb.seed(&original);
+        let copy = wiki_page("Copy", "The same words.", "4");
+        let blank = wiki_page("Blank", "", "9");
+        block_on(kb.ingest(&copy)).unwrap();
+        block_on(kb.ingest(&blank)).unwrap();
+
+        assert_eq!(
+            settled(&kb, &copy.uri, Some("4")).unwrap(),
+            Some(Ingested::Duplicate {
+                of: original.uri.clone()
+            })
+        );
+        assert_eq!(
+            settled(&kb, &blank.uri, Some("9")).unwrap(),
+            Some(Ingested::Empty)
+        );
+        assert_eq!(settled(&kb, &blank.uri, Some("10")).unwrap(), None);
+
+        // The original is edited and no longer says the same thing: the copy
+        // has to be read again although its own revision has not moved.
+        kb.seed(&wiki_page("Original", "Different words now.", "2"));
+        assert_eq!(settled(&kb, &copy.uri, Some("4")).unwrap(), None);
+    }
+
+    #[test]
+    fn a_duplicate_is_read_again_once_its_twin_is_removed() {
+        let kb = TempKb::new("model-a");
+        let original = wiki_page("Original", "The same words.", "1");
+        let original_id = kb.seed(&original);
+        let copy = wiki_page("Copy", "The same words.", "4");
+        block_on(kb.ingest(&copy)).unwrap();
+        assert!(settled(&kb, &copy.uri, Some("4")).unwrap().is_some());
+
+        kb.store.remove_source(original_id).unwrap();
+        assert_eq!(settled(&kb, &copy.uri, Some("4")).unwrap(), None);
+    }
+
+    #[test]
+    fn listed_entities_are_set_against_stored_facts() {
+        let kb = TempKb::new("model-a");
+        assert!(!kb
+            .store
+            .entity_completeness(ENTITY_TRAITS)
+            .unwrap()
+            .is_complete());
+
+        let mut wraith = wiki_page("Wraith", "A Wraith leaves no footprints.", "1");
+        wraith.facts = vec![Fact {
+            kind: ENTITY_TRAITS.into(),
+            subject: "Wraith".into(),
+            value: r#"["EMF Level 5"]"#.into(),
+        }];
+        kb.seed(&wraith);
+        // Imported, but its infobox gave no evidence.
+        kb.seed(&wiki_page("Shade", "A Shade is shy.", "1"));
+        let listed = ["Onryo", "Shade", "Wraith"].map(String::from);
+        kb.store
+            .set_listed_entities(WIKI, ENTITY_TRAITS, &listed, "2026-01-01T00:00:00Z")
+            .unwrap();
+
+        let completeness = kb.store.entity_completeness(ENTITY_TRAITS).unwrap();
+        assert_eq!(completeness.listed, listed);
+        assert_eq!(completeness.stored, ["Wraith"]);
+        assert_eq!(completeness.without_facts, ["Shade"]);
+        assert_eq!(completeness.not_imported, ["Onryo"]);
+        assert_eq!(completeness.missing(), ["Onryo", "Shade"]);
+        assert!(!completeness.is_complete());
+
+        // A later sync lists only what is stored.
+        kb.store
+            .set_listed_entities(
+                WIKI,
+                ENTITY_TRAITS,
+                &["Wraith".to_string()],
+                "2026-01-02T00:00:00Z",
+            )
+            .unwrap();
+        let completeness = kb.store.entity_completeness(ENTITY_TRAITS).unwrap();
+        assert!(completeness.is_complete());
+        assert_eq!(
+            completeness.listed_at.as_deref(),
+            Some("2026-01-02T00:00:00Z")
+        );
     }
 }
