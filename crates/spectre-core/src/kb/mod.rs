@@ -121,6 +121,8 @@ pub struct KnowledgeBase {
 
 /// How many candidates each ranking contributes before fusion.
 const CANDIDATES: usize = 40;
+/// Candidates per ranking when whole pages of one kind are ranked.
+const PAGE_CANDIDATES: usize = 100;
 /// Texts per embedding request.
 const EMBED_BATCH: usize = 32;
 /// At most this many chunks of one source in a result, so a single long page
@@ -412,6 +414,77 @@ impl KnowledgeBase {
 }
 
 impl KnowledgeBase {
+    /// The passages of the pages that best fit a description, among the
+    /// pages carrying a fact of `kind` (the game's ghosts, say).
+    ///
+    /// "It does nothing while I stand in its room, what is it?" names no
+    /// ghost, so a search over everything returns pages about rooms and
+    /// events. Here whole pages are ranked instead, each by its three best
+    /// passages, and the best passages of the leading pages are returned:
+    /// two of the first page, one of each page after it.
+    pub async fn search_pages_of(
+        &self,
+        kind: &str,
+        description: &str,
+        pages: usize,
+    ) -> Result<Vec<Hit>> {
+        self.check_embedding_model()?;
+        let (_, query_prefix) = embedding_prefixes(&self.embedding_model);
+        let query = self
+            .ollama
+            .embed(
+                &self.embedding_model,
+                &[format!("{query_prefix}{description}")],
+            )
+            .await?
+            .pop()
+            .unwrap_or_default();
+        let by_vector = self
+            .store
+            .vector_ranking_of(kind, &query, PAGE_CANDIDATES)?;
+        let by_keyword =
+            self.store
+                .keyword_ranking_of(kind, &fts_query(description), PAGE_CANDIDATES)?;
+
+        let mut fused: HashMap<i64, (f32, i64)> = HashMap::new();
+        for ranking in [&by_vector, &by_keyword] {
+            for (rank, (id, source)) in ranking.iter().enumerate() {
+                fused.entry(*id).or_insert((0.0, *source)).0 += 1.0 / (60.0 + rank as f32);
+            }
+        }
+        // Best first within each page; ties broken by id to stay stable.
+        let mut by_page: HashMap<i64, Vec<(f32, i64)>> = HashMap::new();
+        for (id, (score, source)) in fused {
+            by_page.entry(source).or_default().push((score, id));
+        }
+        let mut ranked: Vec<(f32, i64, Vec<(f32, i64)>)> = by_page
+            .into_iter()
+            .map(|(source, mut chunks)| {
+                chunks.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+                let fit: f32 = chunks.iter().take(3).map(|(score, _)| score).sum();
+                (fit, source, chunks)
+            })
+            .collect();
+        ranked.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+
+        let mut hits = Vec::new();
+        for (position, (_, _, chunks)) in ranked.into_iter().take(pages).enumerate() {
+            let take = if position == 0 { 2 } else { 1 };
+            for (score, id) in chunks.into_iter().take(take) {
+                if let Some(chunk) = self.store.chunk(id)? {
+                    hits.push(Hit {
+                        chunk_id: chunk.chunk_id,
+                        section: chunk.section,
+                        text: chunk.text,
+                        score,
+                        source: chunk.source.into(),
+                    });
+                }
+            }
+        }
+        Ok(hits)
+    }
+
     /// The opening chunks of the patch notes for the newest game version
     /// (no newer than `pinned_version`, when one is set), official first.
     ///

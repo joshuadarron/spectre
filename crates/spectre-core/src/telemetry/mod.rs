@@ -783,7 +783,7 @@ mod tests {
         // Every event says what it ran on.
         assert_eq!(ai_trace["properties"]["screen_width"], 2560);
         assert_eq!(ai_trace["properties"]["game"], "phasmophobia");
-        assert_eq!(ai_trace["properties"]["chat_model"], "qwen3.5:4b");
+        assert_eq!(ai_trace["properties"]["chat_model"], "gemma4:e4b");
     }
 
     #[test]

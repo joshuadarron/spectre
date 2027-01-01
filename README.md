@@ -76,7 +76,7 @@ computer has no [Ollama](https://ollama.com), setup downloads its own copy into
 `%APPDATA%\spectre\ollama` and runs it only while SPECTRE is running: that copy ends
 when SPECTRE does, however SPECTRE ends. The download is checked against a pinned
 SHA-256 before it is unpacked, and an interrupted download carries on from where it
-stopped. The first setup downloads about 6 GB. When it finishes, SPECTRE is set to
+stopped. The first setup downloads about 9 GB. When it finishes, SPECTRE is set to
 start with the game. That choice is saved in the settings and put back each time
 SPECTRE starts, so an update does not undo it.
 
@@ -163,7 +163,7 @@ pre-release experiment.
 ./target/release/spectre-kb setup
 ```
 
-This downloads the language model (`qwen3.5:4b`) and embedding model
+This downloads the language model (`gemma4:e4b`) and embedding model
 (`nomic-embed-text`) through Ollama, downloads the whisper speech model, and
 imports the Phasmophobia wiki and the developer's Steam announcements. It is a
 few gigabytes the first time. `spectre-kb status` shows what is in place.

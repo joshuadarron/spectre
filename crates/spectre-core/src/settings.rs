@@ -100,7 +100,7 @@ impl Default for Settings {
             silence_stop_ms: 1500,
             input_device: String::new(),
             ollama_url: "http://127.0.0.1:11434".into(),
-            chat_model: "qwen3.5:4b".into(),
+            chat_model: "gemma4:e4b".into(),
             embedding_model: "nomic-embed-text".into(),
             whisper_model: "base.en".into(),
             language: "en".into(),

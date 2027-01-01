@@ -554,9 +554,8 @@ fn answer_from(
     }
 
     if named == 0 && reading.unclear.is_empty() && is_report(message) {
-        let known = progress.notes.clone();
-        progress.note(message);
         if !is_question(message) {
+            progress.note(message);
             let text = "Noted, I'll keep track of that.".to_string();
             return Ok(Some(Brief {
                 lead: text,
@@ -565,12 +564,38 @@ fn answer_from(
             }));
         }
         // The model answers the question, so nothing else would say that
-        // the report in it was kept.
-        if let Some(note) = progress.notes.last().filter(|note| !known.contains(note)) {
-            notice.push_str(&format!("Noted for later: \"{note}\"\n\n"));
+        // the report in it was kept. Only the report is kept, not the
+        // question asked along with it.
+        if let Some(report) = report_within(message) {
+            let known = progress.notes.clone();
+            progress.note(report);
+            if let Some(note) = progress.notes.last().filter(|note| !known.contains(note)) {
+                notice.push_str(&format!("Noted for later: \"{note}\"\n\n"));
+            }
         }
     }
     Ok(None)
+}
+
+/// Longest report kept out of a message that also asks something.
+const MAX_REPORT_WORDS: usize = 10;
+
+/// The short report in a message that also asks something: "we found the
+/// bone" in "we found the bone, what now?".
+///
+/// A long sentence is the player describing what they are asking about ("I
+/// found the ghost room and the ghost isn't doing anything when I stand in
+/// it, what is that?"), which is for the model to answer, not progress to
+/// read back later.
+fn report_within(message: &str) -> Option<&str> {
+    message
+        .split(['.', '!', '?', ',', ';'])
+        .map(str::trim)
+        .find(|part| {
+            is_report(part)
+                && !is_question(part)
+                && part.split_whitespace().count() <= MAX_REPORT_WORDS
+        })
 }
 
 /// What has been noted, in a few sentences for the model.
@@ -1054,13 +1079,24 @@ mod tests {
         );
         // The model answers the question, under a line naming what was kept.
         assert!(replies[0].brief.is_none());
-        assert_eq!(
-            replies[0].notice,
-            "Noted for later: \"we found the bone, what now?\"\n\n"
-        );
-        assert_eq!(progress.notes, vec!["we found the bone, what now?"]);
+        assert_eq!(replies[0].notice, "Noted for later: \"we found the bone\"\n\n");
+        assert_eq!(progress.notes, vec!["we found the bone"]);
         // Nothing new was kept the second time.
         assert!(replies[1].notice.is_empty());
+    }
+
+    #[test]
+    fn a_description_of_what_is_asked_about_is_not_a_note() {
+        let mut progress = Progress::default();
+        let replies = say(
+            &mut progress,
+            NOW,
+            &["I found the ghost room and the ghost isn't doing anything when I'm standing \
+               inside of it. What do you think that is?"],
+        );
+        assert!(replies[0].brief.is_none());
+        assert!(replies[0].notice.is_empty());
+        assert!(progress.notes.is_empty());
     }
 
     #[test]

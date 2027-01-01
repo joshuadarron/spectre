@@ -394,12 +394,12 @@
         <p class="note">The installer isn't code-signed yet, so Windows may show "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>.</p>
 
         <h3 id="first-setup">First setup</h3>
-        <p>SPECTRE opens and sets itself up straight away. Progress shows in the window, with a tick for each part when it is ready. The first setup downloads about 6 GB, so start it a little before you want to play.</p>
+        <p>SPECTRE opens and sets itself up straight away. Progress shows in the window, with a tick for each part when it is ready. The first setup downloads about 9 GB, so start it a little before you want to play.</p>
         <div class="table"><table>
           <thead><tr><th>Part</th><th>Details</th></tr></thead>
           <tbody>
             <tr><td>Language model engine</td><td>Ollama, 1.8 GB. If the computer has no Ollama, setup downloads its own copy into <code>%APPDATA%\spectre\ollama</code> and runs it only while SPECTRE is running: that copy ends when SPECTRE does. The download is checked against a pinned SHA-256 before it is used. If you already have Ollama installed, SPECTRE uses yours.</td></tr>
-            <tr><td>Language model</td><td><code>qwen3.5:4b</code>, 3.3 GB.</td></tr>
+            <tr><td>Language model</td><td><code>gemma4:e4b</code>, 6.6 GB.</td></tr>
             <tr><td>Embedding model</td><td><code>nomic-embed-text</code>, a small model used for search.</td></tr>
             <tr><td>Speech model</td><td>The whisper model that turns your voice into text.</td></tr>
             <tr><td>Knowledge base</td><td>The Phasmophobia wiki and the developer's Steam announcements.</td></tr>
@@ -706,7 +706,7 @@ pnpm tauri build --no-bundle   <span class="c"># builds target/release/spectre.e
 
         <h3 id="first-run">First run of your own build</h3>
 <pre><code>./target/release/<span class="k">spectre-kb</span> setup</code></pre>
-        <p>This downloads the language model (<code>qwen3.5:4b</code>) and embedding model (<code>nomic-embed-text</code>) through Ollama, downloads the whisper speech model, and imports the Phasmophobia wiki and the developer's Steam announcements. It is a few gigabytes the first time. <code>spectre-kb status</code> shows what is in place.</p>
+        <p>This downloads the language model (<code>gemma4:e4b</code>) and embedding model (<code>nomic-embed-text</code>) through Ollama, downloads the whisper speech model, and imports the Phasmophobia wiki and the developer's Steam announcements. It is a few gigabytes the first time. <code>spectre-kb status</code> shows what is in place.</p>
         <p>Then open settings and tick <b>Start the watcher when I sign in</b>:</p>
 <pre><code>./target/release/<span class="k">spectre</span> <span class="s">--settings</span></code></pre>
         <p>From then on SPECTRE appears when Phasmophobia starts and leaves when it exits.</p>

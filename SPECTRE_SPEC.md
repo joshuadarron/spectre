@@ -157,7 +157,7 @@ Answers are Markdown and rendered as such.
 
 ## 5. AI Backend
 
-Ollama is the local LLM runtime. Defaults: `qwen3.5:4b` for chat, `nomic-embed-text` for embeddings. Requests use a low temperature and disable out-loud reasoning so the first words arrive quickly.
+Ollama is the local LLM runtime. Defaults: `gemma4:e4b` for chat, `nomic-embed-text` for embeddings. Requests use a low temperature and disable out-loud reasoning so the first words arrive quickly.
 
 A model reply that stalls times out: after 60 seconds with nothing received (before the first piece or between two pieces), or 120 seconds for the whole reply. The player is told the model took too long and can ask again.
 
@@ -218,7 +218,7 @@ What a message is (a report, a question, a statement that the player is starting
 
 ### Model choice
 
-The default is `qwen3.5:4b` (3.3 GB), chosen as the best-evidenced model under 5 GB; it has not yet been compared with the others in a live game. The earlier default, `gemma3:4b`, is fast (1 to 4 seconds) but weak at multi-turn coaching: it echoes the player's words, drifts from the question and sometimes gets advice backwards. `qwen3.5:9b` coached correctly in the same tests at 3 to 6.5 seconds with the game closed and 7 to 12 seconds with it running, and needs more graphics memory. The chat model is a setting; `spectre-kb ask --model <name>` compares models on the same conversation.
+The default is `gemma4:e4b` (a 6.6 GB download, about 4.8 GB of graphics memory in use). It was chosen from a benchmark of nine models under 10 GB on 45 Phasmophobia questions run through the real pipeline, the five leaders twice: it scored level with `qwen3.5:9b` and the earlier default `qwen3.5:4b` (82%, 83% and 80%), with the fewest false claims and wrong answers, answers in under a second with the game closed, and uses about 2 GB less graphics memory than `qwen3.5:9b`. `gemma4:12b-it-qat` scored highest (85%) but needs 8.2 GB of graphics memory and over 2 seconds. None of this was measured with the game running. The earlier default, `gemma3:4b`, is fast (1 to 4 seconds) but weak at multi-turn coaching: it echoes the player's words, drifts from the question and sometimes gets advice backwards. `qwen3.5:9b` coached correctly in the same tests at 3 to 6.5 seconds with the game closed and 7 to 12 seconds with it running, and needs more graphics memory. The chat model is a setting; `spectre-kb ask --model <name>` compares models on the same conversation.
 
 ## 6. Spoken Answers (Removed)
 
@@ -428,7 +428,7 @@ Implemented. Items marked † are covered by automated tests or command-line che
 
 - **Live transcript lag.** On the processor, with a game running, words trail speech by roughly a second. Truly instant text needs the speech model on the graphics card (a Vulkan or CUDA build of whisper.cpp); not yet done.
 - **Slow final transcript.** One recording took 23 seconds to transcribe a minute after the game launched; the cause is not known. The trace now records live-pass timing to help find it.
-- **Default model quality.** `qwen3.5:4b` is untested in a live game; `gemma3:4b` before it was weak at coaching. See section 5.
+- **Default model quality.** `gemma4:e4b` is untested in a live game; `gemma3:4b` before it was weak at coaching. See section 5.
 - **No interrupting.** A new recording cannot start while an answer is still being written, unless the answer is stuck (section 4).
 - **Platforms.** Built and run on Windows only. Focus detection is Windows-specific. The processor must support AVX2.
 - **Evaluation not deployed.** The pipelines and review app are written but have never run on a RocketRide engine. Version 0.2.0 was built without the evaluation URL and key, so it sends to PostHog only.

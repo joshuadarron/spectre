@@ -662,6 +662,58 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Like [`Self::vector_ranking`], over the pages that carry a fact of
+    /// `kind` only (the game's ghosts, say). Each id comes with its source.
+    pub fn vector_ranking_of(
+        &self,
+        kind: &str,
+        query: &[f32],
+        limit: usize,
+    ) -> Result<Vec<(i64, i64)>> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT id, source_id, embedding FROM chunks
+             WHERE source_id IN (SELECT source_id FROM facts WHERE kind = ?1)",
+        )?;
+        let mut rows = statement.query([kind])?;
+        let mut scored: Vec<(f32, i64, i64)> = Vec::new();
+        while let Some(row) = rows.next()? {
+            let blob = row.get_ref(2)?.as_blob()?;
+            scored.push((dot(query, blob), row.get(0)?, row.get(1)?));
+        }
+        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        Ok(scored
+            .into_iter()
+            .take(limit)
+            .map(|(_, id, source)| (id, source))
+            .collect())
+    }
+
+    /// Like [`Self::keyword_ranking`], over the pages that carry a fact of
+    /// `kind` only.
+    pub fn keyword_ranking_of(
+        &self,
+        kind: &str,
+        match_query: &str,
+        limit: usize,
+    ) -> Result<Vec<(i64, i64)>> {
+        if match_query.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT chunks_fts.rowid, c.source_id FROM chunks_fts
+             JOIN chunks c ON c.id = chunks_fts.rowid
+             WHERE chunks_fts MATCH ?1
+               AND c.source_id IN (SELECT source_id FROM facts WHERE kind = ?2)
+             ORDER BY bm25(chunks_fts, 6.0, 2.0, 1.0) LIMIT ?3",
+        )?;
+        let rows = statement.query_map(params![match_query, kind, limit as i64], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn chunk(&self, chunk_id: i64) -> Result<Option<StoredChunk>> {
         Ok(self
             .conn()
