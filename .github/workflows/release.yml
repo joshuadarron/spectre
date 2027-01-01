@@ -109,3 +109,29 @@ jobs:
             --title "SPECTRE ${{ github.ref_name }}" `
             --generate-notes `
             --verify-tag
+
+  # Sends the same installer to https://aweshua.itch.io/spectre. A separate job,
+  # so a problem at itch.io never blocks the GitHub release and can be re-run alone.
+  itch:
+    needs: installer
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: SPECTRE-setup
+          path: out
+
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then
+            echo "::warning::BUTLER_API_KEY is not set, skipping itch.io"
+            exit 0
+          fi
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler push out aweshua/spectre:windows --userversion "${GITHUB_REF_NAME#v}"
