@@ -79,6 +79,9 @@ impl std::fmt::Display for ChatTimedOut {
 
 impl std::error::Error for ChatTimedOut {}
 
+/// Longest reply to a question, in tokens: answers are a sentence or two.
+const REPLY_TOKENS: u32 = 160;
+
 #[derive(Clone)]
 pub struct Ollama {
     base: String,
@@ -210,10 +213,24 @@ impl Ollama {
     ) -> Result<ChatReply> {
         tokio::time::timeout(
             self.chat_deadline,
-            self.chat_stream_unbounded(model, messages, on_token),
+            self.chat_stream_unbounded(model, messages, REPLY_TOKENS, on_token),
         )
         .await
         .unwrap_or_else(|_| Err(ChatTimedOut.into()))
+    }
+
+    /// A longer piece of writing than an answer for the overlay: up to
+    /// `max_tokens`, with no overall deadline, only the one on silence.
+    /// For work nobody is waiting on mid-game, such as turning a transcript
+    /// into notes.
+    pub async fn write(
+        &self,
+        model: &str,
+        messages: &[ChatMessage],
+        max_tokens: u32,
+    ) -> Result<ChatReply> {
+        self.chat_stream_unbounded(model, messages, max_tokens, |_| {})
+            .await
     }
 
     /// [`Self::chat_stream`] without the overall deadline.
@@ -221,6 +238,7 @@ impl Ollama {
         &self,
         model: &str,
         messages: &[ChatMessage],
+        max_tokens: u32,
         mut on_token: impl FnMut(&str),
     ) -> Result<ChatReply> {
         // Durations are in nanoseconds. All but `message` come on the last line.
@@ -251,7 +269,7 @@ impl Ollama {
                 // doing so before the player sees a word.
                 "think": false,
                 // Low temperature: answers should restate sources, not improvise.
-                "options": { "temperature": 0.2, "num_ctx": 8192, "num_predict": 160 },
+                "options": { "temperature": 0.2, "num_ctx": 8192, "num_predict": max_tokens },
                 "keep_alive": "30m",
             }))
             .send();

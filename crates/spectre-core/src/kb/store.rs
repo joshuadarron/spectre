@@ -576,6 +576,16 @@ impl Store {
         Ok(removed)
     }
 
+    /// Folds everything into the one database file and shrinks it, so the
+    /// file can be copied or shipped by itself. The write-ahead log stays
+    /// off for this connection afterwards.
+    pub fn seal(&self) -> Result<()> {
+        let conn = self.conn();
+        conn.pragma_update(None, "journal_mode", "DELETE")?;
+        conn.execute_batch("VACUUM")?;
+        Ok(())
+    }
+
     /// A short identifier for what the knowledge base holds: it changes
     /// whenever a source is added, removed or its content changes, and is
     /// the same for the same content on any computer.

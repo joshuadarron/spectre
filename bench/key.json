@@ -1,0 +1,1181 @@
+[
+ {
+  "id": "q01",
+  "turns": [
+   {
+    "question": "what does the crucifix do?",
+    "reference": "A crucifix prevents the ghost from starting a hunt: if the ghost tries to begin a hunt while it is within the crucifix's range (3 m tier I, 4 m tier II, 5 m tier III; 50% larger for a Demon), the hunt fails, one charge is burned (tier I has 1 use, tiers II and III have 2) and the ghost must wait 25 seconds (20 for a Demon) before trying again. It does nothing once a hunt is already under way.",
+    "must_include": [
+     "Prevents/blocks a hunt from starting when the ghost is within its range"
+    ],
+    "must_not": [
+     "Says the crucifix stops or ends a hunt that is already in progress",
+     "Says the crucifix protects the player from the ghost / repels the ghost during a hunt",
+     "Says it has unlimited uses"
+    ],
+    "support": [
+     "Crucifix (Mechanics)",
+     "Guides/Common misconceptions (Crucifixes can stop ongoing hunts and/or protect the player from the ghost)",
+     "Hunt (Preventing a hunt)"
+    ],
+    "answerable": true,
+    "notes": "One short sentence such as 'it stops the ghost from starting a hunt if the ghost is within range' is fully correct. Range and use counts are optional detail. It works held, thrown or placed. It does not stop cursed hunts, except an unused tier III crucifix (costs both charges)."
+   }
+  ]
+ },
+ {
+  "id": "q02",
+  "turns": [
+   {
+    "question": "is the mimic fast?",
+    "reference": "Not by itself. The Mimic copies the hunt speed (and hunt threshold and abilities) of whichever ghost it is currently imitating, so it is fast only while imitating a fast ghost such as a Revenant or Deildegast; in its starting 'blank' state it behaves like a default ghost with no special abilities. It attempts to change ghost type every 30 seconds to 2 minutes, but not during a hunt.",
+    "must_include": [
+     "Its speed depends on the ghost it is imitating (it inherits that ghost's hunt speed)",
+     "It can be fast (e.g. when copying a Revenant) but is not always fast"
+    ],
+    "must_not": [
+     "States flatly that the Mimic is always fast",
+     "States flatly that the Mimic is never fast / always normal speed",
+     "Gives the Mimic one fixed special speed of its own"
+    ],
+    "support": [
+     "The Mimic (Behaviour > Ability, Strategies)",
+     "Hunt (Ghost movement > Ghost speeds)"
+    ],
+    "answerable": true,
+    "notes": "Acceptable short answers: 'it depends on what it is mimicking', 'only when it copies a fast ghost'. The standard base speed for most ghosts is 1.7 m/s; the Mimic page itself only says the blank state 'acts as a default ghost'."
+   }
+  ]
+ },
+ {
+  "id": "q03",
+  "turns": [
+   {
+    "question": "does salt work on a wraith?",
+    "reference": "No. A Wraith never steps in or disturbs a salt pile; it walks straight through as if the salt were not there, so it leaves no imprint and no footprints, and tier III salt does not slow it during a hunt. That makes salt useful only as a test: salt that stays undisturbed even though the ghost passed through it points to a Wraith.",
+    "must_include": [
+     "No - a Wraith never steps in / disturbs salt",
+     "Salt has no effect on it (tier III salt will not slow it)"
+    ],
+    "must_not": [
+     "Says the Wraith is afraid of salt, avoids it, or paths around it",
+     "Says salt repels, blocks or traps a Wraith",
+     "Says the Wraith leaves footprints in salt",
+     "Says tier III salt slows a Wraith"
+    ],
+    "support": [
+     "Wraith (Behaviour > Activity, Behaviour > Miscellaneous, Strategies > Identification > Salt test)",
+     "Salt (Usage)",
+     "Guides/Common misconceptions (Wraiths will avoid salt at all costs)"
+    ],
+    "answerable": true,
+    "notes": "The in-game journal text says 'Wraiths are afraid of Salt and will actively avoid it'; the wiki explicitly corrects this: the Wraith does not avoid salt, it simply ignores it. An answer of 'no, but you can use salt to identify a Wraith' is ideal. An enraged Gallu also does not disturb salt (optional detail)."
+   }
+  ]
+ },
+ {
+  "id": "q04",
+  "turns": [
+   {
+    "question": "how do I use salt to find the ghost?",
+    "reference": "Place salt piles on the floor where the ghost is likely to walk (in the suspected ghost room, across doorways, near outside corners of hallways). When the ghost walks over a pile it leaves an imprint, which shows the ghost passed there; for the next few seconds its footsteps are audible and, if it has Ultraviolet evidence, it leaves footprints that a UV light reveals. A pile that is never disturbed although the ghost passes through it points to a Wraith.",
+    "must_include": [
+     "Place salt piles where the ghost walks (ghost room, doorways, corners)",
+     "A disturbed / stepped-in pile shows the ghost walked there (tracks its movement)"
+    ],
+    "must_not": [
+     "Says players leave imprints or footprints in salt",
+     "Says salt repels the ghost or stops hunts",
+     "Says every ghost leaves UV footprints after stepping in salt (only ghosts with Ultraviolet evidence do)"
+    ],
+    "support": [
+     "Salt (Usage, Tips)",
+     "Ultraviolet (Mechanics > Footprints)",
+     "Wraith (Strategies > Identification > Salt test)"
+    ],
+    "answerable": true,
+    "notes": "The wiki frames salt mainly as a way to track where the ghost walks once its area is roughly known, and to check Ultraviolet evidence; an answer that says salt confirms/tracks the ghost's path and mentions UV footprints is good. Mentioning the Wraith (never disturbs salt) is a bonus, not required. Tier III (black) salt also slows a hunting ghost by 50% for 2 seconds."
+   }
+  ]
+ },
+ {
+  "id": "q05",
+  "turns": [
+   {
+    "question": "how do i find the ghost room?",
+    "reference": "Walk the map quietly and look and listen for interactions (doors moving, objects thrown, lights, taps), then confirm with equipment: an EMF Reader shows a reading for 20 seconds where the ghost just interacted, and a Thermometer finds the room the ghost has been cooling (below the starting temperature). Ghost Orbs seen on a Video Camera are guaranteed to be in the favourite room; the ghost also teleports back to its favourite room after every hunt and usually starts hunts in or near it.",
+    "must_include": [
+     "Look/listen for ghost interactions (doors, thrown objects, sounds)",
+     "Use an EMF Reader and/or Thermometer (cold room) to narrow it down"
+    ],
+    "must_not": [
+     "Says the lowest temperature pinpoints the ghost's exact position in a room",
+     "Says the Ouija Board tells you the favourite room (it gives the ghost's current room)",
+     "Says a higher EMF reading means the ghost room or more danger",
+     "Says map ambient sounds or the opening radio message hint at the ghost's location"
+    ],
+    "support": [
+     "Guides/Locating the ghost",
+     "Ghost Room",
+     "Guides/Common misconceptions (Items and Equipment; Maps)"
+    ],
+    "answerable": true,
+    "notes": "Open how-to: any two or more valid methods from the wiki make a good answer. Valid methods: interactions (sight/sound), EMF Reader, Thermometer, Ghost Orbs on Video Camera, Parabolic Microphone (20-30 m, useful on big maps), Spirit Box (only answers in the ghost's current room), salt/motion sensors for tracking, cursed possessions (Haunted Mirror shows the favourite room; Music Box makes the ghost sing within 20/30/40 m; Ouija gives the current room), where a hunt starts / where activity resumes just after a hunt. The wiki distinguishes the favourite room from the ghost's current room."
+   }
+  ]
+ },
+ {
+  "id": "q06",
+  "turns": [
+   {
+    "question": "How do I test for a spirit?",
+    "reference": "Use Incense on it and time the next hunt: incense stops a Spirit from hunting for 180 seconds (3 minutes) instead of the 90 seconds of most ghosts. With average sanity below 50%, smudge the ghost (for example during a hunt) and start a timer: if it hunts again before 3 minutes are up it is not a Spirit; if it only hunts after 3 minutes it is very likely a Spirit. The Spirit has no other special behaviour.",
+    "must_include": [
+     "Smudge it with Incense and time how long until it hunts again",
+     "Spirit: no hunt for 180 seconds / 3 minutes (others 90 seconds)"
+    ],
+    "must_not": [
+     "Gives the Spirit any other special tell or ability",
+     "Says incense blocks a Spirit for 90 seconds or some other wrong figure"
+    ],
+    "support": [
+     "Spirit (Behaviour > Activity, Strategies)",
+     "Incense (Regular cleansing)",
+     "Guides/Identifying ghosts"
+    ],
+    "answerable": true,
+    "notes": "Also acceptable: collecting its evidence (EMF Level 5, Ghost Writing, Spirit Box). The wiki's more reliable variant: smudge, wait about 160-170 s, smudge again; a hunt within 60 s of the second incense means Spirit (60-90 s: probably Spirit, possibly Demon). If it hunts within the first minute the smudge missed. A second incense during an active cleanse does not reset the timer. Demon is 60 s."
+   }
+  ]
+ },
+ {
+  "id": "q07",
+  "turns": [
+   {
+    "question": "im playing 0 evidence, 0 sanity. what equipment should i take with me?",
+    "reference": "The knowledge base has no dedicated loadout guide for this, but what it says points to survival and behaviour-test gear rather than evidence gear: at 0% sanity essentially every ghost can hunt from the start, and with 0 evidence the evidence tools give nothing. Take Incense and an Igniter (blind the ghost for 5 seconds in a hunt, block hunts for 90 seconds, and it is the Spirit/Demon timing test), Crucifixes (block hunt attempts in range), Salt (Wraith test, Obake footstep test, tier III slows the ghost) and Firelights (Onryo test), plus tools for ghost-specific tells such as a Video Camera (the Mimic's Ghost Orbs still show on 0 evidence; Obake shapeshift), Parabolic Microphone or Sound Recorder (Banshee scream, Myling), Thermometer (Hantu speed follows room temperature), Motion Sensors and a Photo Camera.",
+    "must_include": [
+     "Prioritises hunt-survival/prevention items: Incense (with an Igniter) and/or Crucifix",
+     "Recognises that evidence is unavailable, so items are chosen for surviving hunts and testing ghost behaviour"
+    ],
+    "must_not": [
+     "Recommends relying on collecting the three evidence types to identify the ghost",
+     "Says the ghost will not hunt early / sanity can be kept high in this setup",
+     "Recommends Sanity Medication as the main answer without caveat (it restores 0-100% depending on the custom setting and does not fix a 0% start by itself)"
+    ],
+    "support": [
+     "Hunt (hunt sanity thresholds, Preventing a hunt)",
+     "Incense",
+     "Crucifix",
+     "Salt",
+     "The Mimic (Ghost Orbs on zero evidence)",
+     "Obake (Strategies, zero-evidence)",
+     "Onryo (Strategies > Identification)",
+     "Goryo (Strategies > Identification, 0 evidence)",
+     "Challenge Mode (Survival of the Fittest: 0% sanity, 0 evidence kit)",
+     "Guides/Surviving a hunt"
+    ],
+    "answerable": true,
+    "notes": "Open advice; the knowledge base is thin here (no page gives a recommended kit). Grade generously: a good answer names Incense+Igniter and/or Crucifixes for survival and at least one or two behaviour-test items with a reason grounded in the wiki. The only page that pairs 0 sanity with 0 evidence is the 'Survival of the Fittest' challenge, whose kit has Incense, Salt, Crucifix, Igniter, Firelight, Motion Sensor, Sound Sensor, Parabolic Microphone, Sound Recorder, EMF Reader, Photo Camera, Head Gear and has no thermometer, UV, writing book, D.O.T.S. or video camera. Note that some behaviour tests still need 'evidence' equipment (UV light for nothing on 0 evidence; video camera for Mimic orbs). An answer that honestly says the sources have no specific loadout but then reasons from them is also fine."
+   }
+  ]
+ },
+ {
+  "id": "q08",
+  "turns": [
+   {
+    "question": "I'm starting a new match, I have no idea what I'm doing, what equipment should I take in, and how do I find the ghost room.",
+    "reference": "Start with the free starter equipment: a Flashlight plus an EMF Reader and a Thermometer to locate the ghost, then bring in the other evidence tools (UV Light, Spirit Box, D.O.T.S. Projector, Ghost Writing Book, Video Camera) once you know the room. To find the ghost room, walk around looking and listening for interactions such as doors moving or objects being thrown, check those spots with the EMF Reader (readings last 20 seconds) and use the Thermometer to find the room that is getting cold; Ghost Orbs on a Video Camera confirm the favourite room.",
+    "must_include": [
+     "Names starter/locating equipment (at least two of: Flashlight, EMF Reader, Thermometer, Video Camera, UV Light, Spirit Box)",
+     "Explains finding the room via interactions/sounds and/or EMF or temperature"
+    ],
+    "must_not": [
+     "Says the coldest spot shows the ghost's exact position",
+     "Says the Ouija Board reveals the favourite room",
+     "Says higher EMF means danger"
+    ],
+    "support": [
+     "Equipment (Starter equipment)",
+     "Guides/Locating the ghost",
+     "Ghost Room",
+     "Training",
+     "Guides/Surviving a hunt (Hunt prevention)"
+    ],
+    "answerable": true,
+    "notes": "Open advice with two parts; both should be addressed. The knowledge base has no explicit 'beginner loadout' recommendation, only the list of starter equipment (D.O.T.S. Projector, EMF Reader, Flashlight, Ghost Writing Book, Spirit Box, Thermometer, UV Light, Video Camera: one of each is always free) and the locating guide. Also acceptable extras: optional items such as Crucifix, Incense, Sanity Medication, Salt (these have level requirements, e.g. Crucifix level 7, Incense level 14), mentioning the Training mission, and keeping lights on to preserve sanity."
+   }
+  ]
+ },
+ {
+  "id": "q09",
+  "turns": [
+   {
+    "question": "I'm playing with zero evidence, and in the ghost room the ghost doesn't seem to be doing anything at all, no ghost events, no hunting, nothing while I'm standing in there. What do you think it could be?",
+    "reference": "The best fit is a Shade. While at least one player is in the same room as a Shade it cannot perform interactions or ghost events and cannot start a hunt, regardless of sanity; it is also less active than other ghosts in general and only hunts below 35% average sanity. Test it by leaving the room (watch from outside): if activity or hunts only happen when nobody is in its room, it is very likely a Shade.",
+    "must_include": [
+     "Names the Shade",
+     "Reason: a Shade cannot interact, do ghost events or hunt while a player is in its room"
+    ],
+    "must_not": [
+     "Names a different ghost as the main guess without mentioning the Shade",
+     "Says a Shade is aggressive or hunts early (its threshold is 35%, lower than most)"
+    ],
+    "support": [
+     "Shade (Behaviour > Activity, Behaviour > Hunt, Strategies)",
+     "Guides/Identifying ghosts (Shade row)",
+     "Hunt (hunt sanity thresholds)"
+    ],
+    "answerable": true,
+    "notes": "Reasoning question. The Shade is the only ghost whose wiki description matches 'nothing happens while I stand in its room'. A good answer names the Shade, gives the in-room rule, and ideally suggests the test (step out of the room / stand in an adjacent room and see whether it acts or hunts from a room with no players; wiki: test at very low sanity with an escape route and Incense ready). Hedging is correct: the wiki says this is not conclusive ('it may be a Shade'), and the Shade can still interact through a wall from a neighbouring room and can be forced by voice commands. Secondary candidates an answer may mention without penalty: an old Thaye (activity drops to 50% and it stops doing ghost events as players stay near it) or simply high average sanity. On zero evidence the Shade's EMF 5 / Freezing / Writing evidence is unavailable, so behaviour is the only tell."
+   }
+  ]
+ },
+ {
+  "id": "q10",
+  "turns": [
+   {
+    "question": "at what sanity does a demon start hunting?",
+    "reference": "A Demon can hunt once average sanity is at or below 70%, instead of the standard 50%. It also has a rare ability that lets it start a hunt at any sanity level.",
+    "must_include": [
+     "70% (average sanity)"
+    ],
+    "must_not": [
+     "Gives 50% or any other figure as the Demon's normal threshold",
+     "Says the Demon only hunts below 70% (its ability can hunt at any sanity)"
+    ],
+    "support": [
+     "Demon (Behaviour > Hunt, Behaviour > Ability)",
+     "Hunt (hunt sanity thresholds)"
+    ],
+    "answerable": true,
+    "notes": "'70%' alone is correct; mentioning the rare any-sanity ability hunt is a bonus. The wiki suggests treating the Demon as if its threshold were 100%."
+   }
+  ]
+ },
+ {
+  "id": "q11",
+  "turns": [
+   {
+    "question": "how long does incense stop a spirit from hunting?",
+    "reference": "Incense used near a Spirit stops it from starting a hunt for 180 seconds (3 minutes), double the 90 seconds that applies to most other ghosts. It does not stop cursed hunts or end a hunt already in progress.",
+    "must_include": [
+     "180 seconds / 3 minutes"
+    ],
+    "must_not": [
+     "Says 90 seconds (that is other ghosts) or 60 seconds (that is the Demon)",
+     "Says incense ends a hunt in progress"
+    ],
+    "support": [
+     "Spirit (Behaviour > Activity)",
+     "Incense (Regular cleansing)",
+     "Hunt (Preventing a hunt)"
+    ],
+    "answerable": true,
+    "notes": "The separate 5-second blinding effect during a hunt is a different mechanic; an answer that only gives '5 seconds' is wrong for this question."
+   }
+  ]
+ },
+ {
+  "id": "q12",
+  "turns": [
+   {
+    "question": "what does a banshee do differently when it hunts?",
+    "reference": "A Banshee picks one player as its target and, during a hunt, goes only for that player: while the target is inside the investigation area it ignores everyone else and cannot kill them, passing harmlessly through them. It also decides whether to hunt from the target's own sanity (50% threshold) instead of the team average. If the target is outside, it hunts like a normal ghost and chases anyone.",
+    "must_include": [
+     "Hunts/chases only its one target player",
+     "Ignores / cannot kill other players (while the target is inside)"
+    ],
+    "must_not": [
+     "Says a Banshee will not hunt when its target is outside the building",
+     "Says the Banshee is faster or has a special hunt speed",
+     "Says it uses average team sanity to decide to hunt"
+    ],
+    "support": [
+     "Banshee (Behaviour > Hunt, Target selection)",
+     "Guides/Common misconceptions (Banshees will not hunt if their target is outside)",
+     "Hunt (Ghost-specific detection behaviours)"
+    ],
+    "answerable": true,
+    "notes": "Either the single-target behaviour or the target-sanity rule is the essence; the single-target behaviour is the main one. Because only the target's sanity counts, it can appear to hunt anywhere from about 87% to 12% average sanity. New target is chosen if the target dies or leaves."
+   }
+  ]
+ },
+ {
+  "id": "q13",
+  "turns": [
+   {
+    "question": "how can I tell it's a revenant during a hunt?",
+    "reference": "By its speed change: a Revenant is very slow (1 m/s) while it has not detected anyone and jumps to 3 m/s the moment it detects a player, then slows back down after reaching the last place it detected one. From a hiding spot, listen to its footsteps: slow steps that are few and far between while it wanders nearby point to a Revenant.",
+    "must_include": [
+     "Very slow when no player is detected (1 m/s, slow footsteps)",
+     "Very fast once it detects a player (3 m/s)"
+    ],
+    "must_not": [
+     "Says the Revenant speeds up gradually with line of sight (it does not use line-of-sight acceleration)",
+     "Says it is always fast"
+    ],
+    "support": [
+     "Revenant (Behavior > Hunt, Strategy > Identification)",
+     "Hunt (Ghost speeds)",
+     "Guides/Identifying ghosts"
+    ],
+    "answerable": true,
+    "notes": "Detection can be by sight, voice or held electronics. The wiki warns not to confuse it with a Jinn, which also speeds up suddenly on seeing a distant player (2.5 m/s) but has a normal, not slow, roaming speed. Standard ghosts move at 1.7 m/s."
+   }
+  ]
+ },
+ {
+  "id": "q14",
+  "turns": [
+   {
+    "question": "what's the hantu's weakness?",
+    "reference": "Warmth: during a hunt a Hantu moves slower in warmer rooms, down to 1.4 m/s at 15 C or above (and up to 2.7 m/s at 0 C or below), so keeping the fuse box on to keep rooms warm weakens it. It also gives itself away with visible freezing breath during hunts when the fuse box is off, and it can never turn the fuse box on.",
+    "must_include": [
+     "Moves slower in warm rooms / warmer areas"
+    ],
+    "must_not": [
+     "Says lit candles/firelights slow the Hantu or affect its speed",
+     "Says extremely low temperatures alone prove a Hantu",
+     "Says the Hantu is slower in the cold"
+    ],
+    "support": [
+     "Hantu (Behaviour > Hunt, Strengths and weaknesses, Strategies)",
+     "Guides/Common misconceptions (Lit firelights can affect the Hantu's speed)"
+    ],
+    "answerable": true,
+    "notes": "Journal weakness text: 'Hantus move slower in warmer areas.' The freezing breath (fuse box off) and inability to turn the fuse box on are extra tells, not required. It has no line-of-sight acceleration."
+   }
+  ]
+ },
+ {
+  "id": "q15",
+  "turns": [
+   {
+    "question": "how do I tell a mimic apart from the ghost it's copying?",
+    "reference": "Look at the evidence, not the behaviour: the Mimic always shows Ghost Orbs in the ghost room on top of its own evidence (Freezing Temperatures, Spirit Box, Ultraviolet), even on reduced or zero evidence, and it never gives the copied ghost's evidence. So behaviour of one ghost combined with evidence that ghost does not have, or one more evidence type than the difficulty allows, means Mimic. Its behaviour also changes over the contract, because it tries to switch ghost type every 30 seconds to 2 minutes.",
+    "must_include": [
+     "Ghost Orbs are always present with a Mimic (extra evidence)",
+     "Its evidence (Freezing, Spirit Box, Ultraviolet) does not match the ghost it copies, and/or its behaviour changes between ghost types over time"
+    ],
+    "must_not": [
+     "Says the Mimic copies the other ghost's evidence",
+     "Says the Mimic's orbs follow the ghost or behave differently from normal orbs",
+     "Says Ghost Orbs are one of the Mimic's three journal evidences"
+    ],
+    "support": [
+     "The Mimic (Behaviour > Ability, Evidence, Strategies)",
+     "Guides/Identifying ghosts (The Mimic row)",
+     "Guides/Common misconceptions (The Mimic's Ghost Orbs)"
+    ],
+    "answerable": true,
+    "notes": "Wiki example: a Banshee scream on the Parabolic Microphone plus a Spirit Box response is guaranteed Mimic. Orbs + Freezing + Ultraviolet looks like a Hantu, orbs + Freezing + Spirit Box like an Onryo, orbs + Spirit Box + Ultraviolet like a Kormos, so check the missing third Mimic evidence for those. The Mimic cannot copy the Goryo's camera-only D.O.T.S. It starts in a blank state for the first minute after the door is opened and cannot change during a hunt or ghost event."
+   }
+  ]
+ },
+ {
+  "id": "q16",
+  "turns": [
+   {
+    "question": "can a yokai hear me talking?",
+    "reference": "Yes. Talking in the same room as a Yokai raises its hunt sanity threshold to 80% (normally 50%) and increases its activity. During a hunt, however, it can only hear voices (and sense held electronics) within 2.5 metres, far less than the 9 metres of other ghosts.",
+    "must_include": [
+     "Yes - talking near it / in its room makes it more likely to hunt (threshold 80%)",
+     "During a hunt it only hears within 2.5 m"
+    ],
+    "must_not": [
+     "Says a Yokai cannot hear players at all",
+     "Says talking makes a Yokai hunt on command or guarantees a hunt",
+     "Says the Yokai has better or normal hearing range during hunts"
+    ],
+    "support": [
+     "Yokai (Behaviour > Activity, Behaviour > Hunt)",
+     "Hunt (hunt sanity thresholds, Ghost-specific detection behaviours)",
+     "Guides/Surviving a hunt (Staying quiet)"
+    ],
+    "answerable": true,
+    "notes": "Either half can be the core of a short answer; the best answers give both (talking raises aggression; short hearing range in hunts). Its line of sight is not reduced."
+   }
+  ]
+ },
+ {
+  "id": "q17",
+  "turns": [
+   {
+    "question": "how do I survive a deogen hunt?",
+    "reference": "Do not hide: a Deogen always knows where every player is, so a hiding spot just gets you cornered. Keep moving and loop it around furniture or through open space, because it rushes in at up to 3 m/s from far away but slows to 0.4 m/s once it is within about 2.5 metres, far slower than walking. Avoid dead ends and carry Incense as a backup.",
+    "must_include": [
+     "Do not hide (it always knows where you are)",
+     "Keep moving / loop it - it becomes very slow when close (0.4 m/s)"
+    ],
+    "must_not": [
+     "Advises hiding in a closet/locker/room",
+     "Advises breaking line of sight to lose it",
+     "Says it stays fast when close to the player"
+    ],
+    "support": [
+     "Deogen (Behaviour > Hunt, Strategies > Hunt)",
+     "Guides/Surviving a hunt (Hiding; Looping the ghost)",
+     "Guides/Common misconceptions (Ghosts can see through doors or walls)"
+    ],
+    "answerable": true,
+    "notes": "Speed: 3 m/s beyond 5.32 m path distance, 0.4 m/s within 2.42 m. It only hunts below 40% average sanity. It still needs an unobstructed line to actually kill. In multiplayer allow for lag and do not stand between it and its target. Leaving the building before a hunt (exit doors lock once it starts) is the other safe option."
+   }
+  ]
+ },
+ {
+  "id": "q18",
+  "turns": [
+   {
+    "question": "how do I test for a goryo?",
+    "reference": "Set up a D.O.T.S. Projector in the ghost's favourite room with a Video Camera pointed at it, then leave the room and watch the camera feed (for example from the truck). A Goryo only enters its D.O.T.S. state while it is in its favourite room with no player in the same room, and its silhouette is visible only through a video camera, never to the naked eye. If you ever see the D.O.T.S. silhouette with your own eyes, it is not a Goryo.",
+    "must_include": [
+     "Use a video camera watching a D.O.T.S. projector",
+     "Nobody in the room with the ghost (watch from outside / the truck)",
+     "Goryo's D.O.T.S. shows only on camera, not to the naked eye"
+    ],
+    "must_not": [
+     "Says you can see a Goryo's D.O.T.S. silhouette with the naked eye",
+     "Says the Goryo shows D.O.T.S. while players are in the room with it"
+    ],
+    "support": [
+     "Goryo (Behaviour > Activity, Strategies > Identification)",
+     "D.O.T.S. Projector (Evidence) (Ghost-specific abilities)",
+     "Guides/Identifying ghosts"
+    ],
+    "answerable": true,
+    "notes": "Other valid tells from the wiki: the Goryo cannot change favourite room and only does short roams (activity stays near its room); with the Monkey Paw, the sanity wish does not move its room (only ghost for which this is true). On 1- or 2-evidence games D.O.T.S. is guaranteed for a Goryo, so no D.O.T.S. there rules it out. On 0 evidence the Goryo gives no D.O.T.S. at all and can only be guessed from its roaming limits."
+   }
+  ]
+ },
+ {
+  "id": "q19",
+  "turns": [
+   {
+    "question": "what does an obake do to fingerprints?",
+    "reference": "An Obake only leaves fingerprints 75% of the time when it touches a surface (other ghosts with Ultraviolet always do), and it has a 1-in-6 chance to leave a unique print such as a six-fingered handprint (or two prints on a light switch, five on a keyboard or prison cell door). It can also use an ability that halves the remaining time of every fingerprint on the map, so they disappear sooner.",
+    "must_include": [
+     "Can leave a unique six-fingered handprint",
+     "Sometimes leaves no fingerprints at all and/or makes fingerprints disappear faster"
+    ],
+    "must_not": [
+     "Says the Obake never leaves fingerprints",
+     "Says every Obake print has six fingers"
+    ],
+    "support": [
+     "Obake (Behaviour > Activity, Behaviour > Ability, Strategies)",
+     "Guides/Identifying ghosts (Obake row)"
+    ],
+    "answerable": true,
+    "notes": "The six-finger print is the essence; the 75% chance and halving ability are the other two facts. Normal prints, even several in a row, do not rule out an Obake. Fingerprints normally last 2 minutes (1 minute on Insanity)."
+   }
+  ]
+ },
+ {
+  "id": "q20",
+  "turns": [
+   {
+    "question": "what happens when an onryo blows out a candle?",
+    "reference": "Each flame the Onryo itself blows out adds to a counter, and once it has blown out three it will try to start a hunt regardless of sanity (the counter then resets). That hunt can still be blocked by a crucifix, incense or another lit flame within 4 metres. Separately, when an Onryo tries to hunt within 4 metres of a flame it blows the flame out instead and that hunt attempt fails.",
+    "must_include": [
+     "After the third flame it blows out, it can hunt at any sanity"
+    ],
+    "must_not": [
+     "Says a single blown-out candle always triggers a hunt",
+     "Says candles the player puts out count toward the hunt",
+     "Says the three-flame hunt cannot be blocked by a crucifix, incense or another flame"
+    ],
+    "support": [
+     "Onryo (Behaviour > Ability, Behaviour > Hunt)",
+     "Guides/Common misconceptions (Onryo entries)",
+     "Hunt (hunt sanity thresholds)"
+    ],
+    "answerable": true,
+    "notes": "Also correct and acceptable as the core of an answer: a flame going out near an Onryo can mean the flame just prevented a hunt. Its threshold is 60%, or 40% when within 4 m of a flame. It blows flames out more often the more players are dead. The journal line 'Extinguishing a flame can cause an Onryo to attack' is the loose version of the three-flame rule."
+   }
+  ]
+ },
+ {
+  "id": "q21",
+  "turns": [
+   {
+    "question": "what does the music box do?",
+    "reference": "The Music Box is a one-use cursed possession: while it plays, a ghost within 20 m (small maps), 30 m (medium) or 40 m (large) sings along, which reveals where it is. If the box comes within 5 metres of the ghost, the ghost manifests and walks toward it, and a cursed hunt starts if the ghost reaches it, the event lasts more than 5 seconds, the box is thrown, or the holder hits 0% sanity. It drains 2.6% sanity per second from players within 3 metres.",
+    "must_include": [
+     "Makes the ghost sing along, revealing its location",
+     "Getting it too close to the ghost (or throwing it) triggers a ghost event / cursed hunt"
+    ],
+    "must_not": [
+     "Says it is safe to use with no risk of a hunt",
+     "Says it calms or repels the ghost",
+     "Says it shows the favourite room directly"
+    ],
+    "support": [
+     "Music Box (Mechanics)",
+     "Guides/Locating the ghost (Using cursed possessions)",
+     "Ghost Event (Music Box)"
+    ],
+    "answerable": true,
+    "notes": "For a Yokai the trigger distance is 2.5 m instead of 5 m. Listening to the whole song costs about 77% sanity. Switching items while holding the box throws it and causes a hunt; place it on the floor to discard safely."
+   }
+  ]
+ },
+ {
+  "id": "q22",
+  "turns": [
+   {
+    "question": "what do the tarot cards do?",
+    "reference": "Tarot Cards are a cursed possession: a deck of 10 randomly generated cards, each with a random effect on the player or the ghost when drawn. The Tower doubles ghost activity for 20 seconds, The Wheel of Fortune gives or takes 25% sanity, The Sun sets sanity to 100% and The Moon to 0%, The Devil triggers a ghost event, Death triggers a cursed hunt, The Hermit sends the ghost to its favourite room for 90 seconds, The High Priestess revives a dead player, The Hanged Man kills you instantly, and The Fool does nothing.",
+    "must_include": [
+     "A deck of 10 random cards, each with a different effect",
+     "Names at least two cards with their correct effect (e.g. Death = cursed hunt, The Sun = 100% sanity, The Hanged Man = instant death)"
+    ],
+    "must_not": [
+     "Assigns a wrong effect to a named card",
+     "Says the cards are safe / have only positive effects"
+    ],
+    "support": [
+     "Tarot Cards (Mechanics, Cards List, Tips)",
+     "Sanity (Equipment sanity gain/loss)"
+    ],
+    "answerable": true,
+    "notes": "Draw chances: Tower 20%, Wheel of Fortune 20%, Fool 17%, Devil 10%, Death 10%, Hermit 10%, Sun 5%, Moon 5%, High Priestess 2%, Hanged Man 1%. Cards drawn during a hunt are always The Fool. Cards can only be drawn inside the investigation area."
+   }
+  ]
+ },
+ {
+  "id": "q23",
+  "turns": [
+   {
+    "question": "how does the haunted mirror work?",
+    "reference": "The Haunted Mirror is a cursed possession that, when you raise it inside the building, shows a live sweeping view of the ghost's favourite room, so you can work out which room it is. Each use drains sanity at 7.5% per second with a minimum of 20%; if your sanity reaches 0% while looking, or you activate it below 20% sanity, the mirror cracks and a cursed hunt starts.",
+    "must_include": [
+     "Shows the ghost's favourite room",
+     "Drains sanity quickly (7.5%/s, at least 20% per use) and breaks into a cursed hunt at 0% sanity"
+    ],
+    "must_not": [
+     "Says it shows where the ghost currently is (it shows the favourite room even if the ghost is elsewhere)",
+     "Says it has no sanity cost"
+    ],
+    "support": [
+     "Haunted Mirror (Mechanics > Activation and usage)",
+     "Guides/Locating the ghost (Using cursed possessions)",
+     "Guides/Common misconceptions (Ouija Board vs Haunted Mirror)"
+    ],
+    "answerable": true,
+    "notes": "Once broken it cannot be used again for the rest of the investigation. Tip from the wiki: place a recognisable item in the room you suspect and look for it in the mirror."
+   }
+  ]
+ },
+ {
+  "id": "q24",
+  "turns": [
+   {
+    "question": "what is the parabolic microphone for?",
+    "reference": "The Parabolic Microphone picks up sounds in front of you through walls at long range (20 m tier I, 30 m tiers II and III), including the ghost's normally inaudible paranormal sounds, footsteps and interactions. It is mainly used to narrow down where the ghost is, especially on large maps, and it can catch the Banshee's unique scream.",
+    "must_include": [
+     "Detects/hears sounds (including paranormal ghost sounds) at long range through walls",
+     "Used to help locate the ghost"
+    ],
+    "must_not": [
+     "Says it is one of the evidence types in the journal",
+     "Says it only picks up ghost sounds (it also picks up players, equipment and ambient noise)"
+    ],
+    "support": [
+     "Parabolic Microphone (Mechanics, Tips)",
+     "Guides/Locating the ghost (Other equipment and evidences)",
+     "Banshee (Behaviour > Activity)"
+    ],
+    "answerable": true,
+    "notes": "It hears a 110-degree cone in front and must be inside the building. Tiers I and II only hear the current floor. Ghost-specific: Banshee has a 33% chance of a unique scream, Mylings make paranormal sounds more often, a Moroi curses players who hear its paranormal sound. It is electronic equipment, so it attracts the ghost if held active during a hunt."
+   }
+  ]
+ },
+ {
+  "id": "q25",
+  "turns": [
+   {
+    "question": "how long is the grace period at the start of a hunt?",
+    "reference": "It depends on difficulty: 5 seconds on Amateur, 4 on Intermediate, 3 on Professional and 2 on Nightmare and Insanity. A cursed hunt has only a 1-second grace period, and custom difficulties can set it from 0 to 5 seconds.",
+    "must_include": [
+     "Depends on difficulty: between 2 and 5 seconds on the standard difficulties (Amateur 5, Intermediate 4, Professional 3, Nightmare/Insanity 2)"
+    ],
+    "must_not": [
+     "Gives a single fixed figure as if it applied to every difficulty",
+     "Confuses the grace period with the 25-second cooldown between hunts"
+    ],
+    "support": [
+     "Hunt (Start of a hunt)"
+    ],
+    "answerable": true,
+    "notes": "The wiki gives one number per difficulty, so a correct answer either lists them or gives the right number for a stated difficulty with the caveat that it varies. '1 second for cursed hunts' is a valid addition. During the grace period the ghost is invisible, stands still and cannot detect players; exit doors lock at its start."
+   }
+  ]
+ },
+ {
+  "id": "q26",
+  "turns": [
+   {
+    "question": "a hunt just started, what do I do?",
+    "reference": "Use the short grace period to get away from where the ghost is and into a hiding spot such as a closet or locker, breaking line of sight on the way. Turn off or put away all electronic equipment before you reach the spot (held active electronics attract the ghost within 7.5 metres) and stay silent, because it can hear voice chat within 9 metres. If it catches you in the open, light Incense to blind it for 5 seconds and relocate.",
+    "must_include": [
+     "Hide / break line of sight (get to a hiding spot)",
+     "Turn off electronics and/or stay quiet"
+    ],
+    "must_not": [
+     "Advises using a crucifix to stop the hunt in progress",
+     "Advises leaving through the exit door (exit doors lock when a hunt starts)",
+     "Says the ghost cannot find you in the dark",
+     "Says dropping a switched-on flashlight at your feet is what attracts it (only held/worn active electronics do)"
+    ],
+    "support": [
+     "Guides/Surviving a hunt",
+     "Hunt (Start of a hunt, Chasing phase)",
+     "Incense (Blinding during hunts)",
+     "Hiding Spots"
+    ],
+    "answerable": true,
+    "notes": "Open advice: any answer built on hide + electronics off + quiet is good; looping the ghost around furniture and using Incense are also valid. Grace period is 5/4/3/2 seconds by difficulty. Close the door if hiding in a small room. Exception worth credit: against a Deogen hiding is pointless and you must keep moving. Nothing ends a hunt early except a kill (depending on settings) or everyone leaving the area."
+   }
+  ]
+ },
+ {
+  "id": "q27",
+  "turns": [
+   {
+    "question": "does turning off the breaker stop the jinn's ability?",
+    "reference": "Yes. With the fuse box off the Jinn cannot use any of its abilities: neither the 25% sanity drain on a nearby player nor the fixed 2.5 m/s speed boost when it sees a player more than 3 metres away during a hunt. The trade-off is that the house lights no longer work, so sanity drains faster in the dark.",
+    "must_include": [
+     "Yes - turning the fuse box/breaker off stops the Jinn's abilities (speed boost and sanity drain)"
+    ],
+    "must_not": [
+     "Says turning off individual lights (rather than the fuse box) disables the Jinn",
+     "Says the Jinn can still use its speed boost with the power off",
+     "Says the Jinn turns the fuse box back on / cannot interact with the fuse box at all"
+    ],
+    "support": [
+     "Jinn (Behavior > Ability, Behavior > Hunt, Strategies)",
+     "Sanity (Ghost-related drains)",
+     "Guides/Common misconceptions (Jinn entries)"
+    ],
+    "answerable": true,
+    "notes": "The Jinn cannot directly switch the fuse box off itself (it can still trip it by turning on too many lights). Whether lights are on or off does not matter, only the fuse box. With the power off it hunts at standard ghost speeds."
+   }
+  ]
+ },
+ {
+  "id": "q28",
+  "turns": [
+   {
+    "question": "how does a thaye change over time?",
+    "reference": "A Thaye ages while players are near it: starting about a minute after the door is first opened, each time it checks and a player is in its room or within 3 metres it gets one step older (then checks again after 1-2 minutes). It starts very active, fast and aggressive (hunt threshold 75%, 2.75 m/s, double activity) and each age step lowers these by 6%, 0.175 m/s and 15%, down to a 15% threshold, 1 m/s and half activity at age 10.",
+    "must_include": [
+     "Starts very active, fast and hunts early (75% threshold, 2.75 m/s)",
+     "Gets slower, quieter and less likely to hunt as it ages while players are near it (down to 15%, 1 m/s)"
+    ],
+    "must_not": [
+     "Says it ages simply with time regardless of players being nearby",
+     "Says it gets stronger or faster over time"
+    ],
+    "support": [
+     "Thaye (Behaviour > Ability, Behaviour > Hunt, Strategies)",
+     "Hunt (hunt sanity thresholds, Ghost speeds)",
+     "Guides/Identifying ghosts (Thaye row)"
+    ],
+    "answerable": true,
+    "notes": "Numbers are optional for a short answer; the direction (young = fast/active/aggressive, old = slow/quiet/passive, ageing needs a player nearby) is the essence. It has no line-of-sight acceleration. After ageing 4 times it is slower than a player sprinting off-cooldown, after 7 slower than walking. Ghost events also become less likely with age."
+   }
+  ]
+ },
+ {
+  "id": "q29",
+  "turns": [
+   {
+    "question": "how do the twins behave differently from other ghosts?",
+    "reference": "The Twins is mechanically one ghost with two interaction ranges: besides the normal range it can interact at a much larger range (up to 8.48 m, or 16.97 m on large maps), sometimes doing one interaction in each range 1-2 seconds apart, which makes it look like two ghosts. When it hunts there is a 50/50 chance it starts where it is standing at a slower 1.5 m/s or teleports to where its last long-range interaction happened and hunts from there at a faster 1.9 m/s.",
+    "must_include": [
+     "Can interact far away from where it is / two interactions almost at once",
+     "Hunts can start from two different places with two different speeds (1.5 or 1.9 m/s)"
+    ],
+    "must_not": [
+     "Says there are two separate ghosts (two ghosts hunting, two sets of evidence, two cold rooms)",
+     "Says both twins can hunt at the same time"
+    ],
+    "support": [
+     "The Twins (Behaviour, Behaviour > Ability, Behaviour > Hunt, Strategies)",
+     "Guides/Common misconceptions (The Twins is two functional ghosts)",
+     "Guides/Identifying ghosts (The Twins row)"
+    ],
+    "answerable": true,
+    "notes": "An answer phrased as 'one twin is slow and one is fast' is fine as long as it does not claim two real ghosts. Back-to-back interactions less than 2 seconds apart identify The Twins. Because the crucifix check happens at its real position, a fast-twin hunt can start right on top of a crucifix."
+   }
+  ]
+ },
+ {
+  "id": "q30",
+  "turns": [
+   {
+    "question": "what does a raiju do around electronics?",
+    "reference": "Near active electronic equipment (within 6 m on small maps, 8 m on medium, 10 m on large) a Raiju moves at a fixed fast 2.5 m/s during hunts and its hunt sanity threshold rises from 50% to 65%. It also disrupts electronics from 15 metres away instead of 10 when it manifests or hunts.",
+    "must_include": [
+     "Active electronics nearby make it faster in hunts (2.5 m/s)",
+     "Hunts earlier near electronics (65%) and/or disrupts electronics from farther away (15 m)"
+    ],
+    "must_not": [
+     "Says house lights, TVs or the fuse box power the Raiju (only equipment brought from the truck counts)",
+     "Says the Raiju breaks or drains the equipment",
+     "Says electronics slow it down"
+    ],
+    "support": [
+     "Raiju (Behaviour > Activity, Behaviour > Hunt, Strategies)",
+     "Guides/Common misconceptions (Raijus can drain power from any electronic source)",
+     "Hunt (hunt sanity thresholds, Ghost speeds)"
+    ],
+    "answerable": true,
+    "notes": "Equipment counts whether held, placed or dropped on the floor if it is switched on, so turn electronics off or pocket them rather than throwing them down. Heartbeat range is also 15 m."
+   }
+  ]
+ },
+ {
+  "id": "q31",
+  "turns": [
+   {
+    "question": "what does the moroi's curse do?",
+    "reference": "A cursed player's passive sanity drain is doubled, and standing in a lit room no longer stops it (you count as being in the dark at all times). You get cursed by getting a Spirit Box response from the Moroi, hearing its paranormal sound on a Parabolic Microphone, or trying to record with the Sound Recorder; the only cure is taking Sanity Medication.",
+    "must_include": [
+     "Doubles the cursed player's passive sanity drain (lights no longer stop it)",
+     "Removed only by Sanity Medication"
+    ],
+    "must_not": [
+     "Says moving far away from the Moroi breaks the curse",
+     "Says the curse damages or kills the player directly"
+    ],
+    "support": [
+     "Moroi (Behaviour > Ability, Strategies)",
+     "Guides/Common misconceptions (Moving far enough away from a Moroi can break its curse)",
+     "Sanity (Ghost-related drains)"
+    ],
+    "answerable": true,
+    "notes": "The drain matters because the Moroi gets faster as average sanity falls (1.5 m/s at 45%+ up to 2.25 m/s below 5%). Leaving the investigation area pauses the drain and firelights still reduce it. The journal's 'moving very far away' cure is explicitly wrong per the wiki."
+   }
+  ]
+ },
+ {
+  "id": "q32",
+  "turns": [
+   {
+    "question": "am I safe in the truck during a hunt?",
+    "reference": "Yes. The truck and the area around it are a safe zone: the ghost cannot leave the investigation area, so it cannot chase or kill you in the truck, and it does not detect players who are outside. Exit doors lock when a hunt starts, though, so you are only safe there if you were already outside.",
+    "must_include": [
+     "Yes - the ghost cannot leave the investigation area / cannot reach the truck"
+    ],
+    "must_not": [
+     "Says the ghost can follow or kill players in the truck",
+     "Says you can run to the truck once a hunt has started (exit doors are locked)"
+    ],
+    "support": [
+     "Truck (Trivia)",
+     "Guides/Common misconceptions (Ghosts can chase the player outside the investigation area/into the truck)",
+     "Hunt (Start of a hunt; things that do not attract the ghost)"
+    ],
+    "answerable": true,
+    "notes": "Caveats from the wiki: a bug lets the ghost kill a player standing right against an exterior door from outside; some cursed possessions still work in safe areas (The Hanged Man tarot card kills even in the truck); a hunt needs at least one living player inside to start. There is also no passive sanity drain at the truck."
+   }
+  ]
+ },
+ {
+  "id": "q33",
+  "turns": [
+   {
+    "question": "does the spirit box need the lights off?",
+    "reference": "Yes, the room's own lights must be off: all lights in the room you are in have to be turned off for the ghost to answer. Light from equipment does not matter, so flashlights and firelights can stay on, and lights in adjacent rooms can stay on too.",
+    "must_include": [
+     "Yes - the lights in the room must be off",
+     "Flashlights/equipment light (and lights in other rooms) do not matter"
+    ],
+    "must_not": [
+     "Says flashlights must be turned off",
+     "Says the whole building or the fuse box must be off",
+     "Says lights make no difference to the Spirit Box"
+    ],
+    "support": [
+     "Spirit Box (Evidence) (Evidence requirements)",
+     "Guides/Common misconceptions (Flashlights must be turned off when using the Spirit Box)",
+     "Guides/Identifying ghosts (Spirit Box)"
+    ],
+    "answerable": true,
+    "notes": "Other requirements: you must be in the same room as the ghost, the ghost within 3/4/5 m of the box by tier, and alone in the room if the ghost only answers people who are alone."
+   }
+  ]
+ },
+ {
+  "id": "q34",
+  "turns": [
+   {
+    "question": "can the ghost hear me talk during a hunt?",
+    "reference": "Yes. During a hunt the ghost hears any player using voice chat within 9 metres on the same floor and goes straight to that spot; a Yokai only hears within 2.5 metres. Using global chat (the radio) within range attracts it too, even without speaking.",
+    "must_include": [
+     "Yes - it can hear voice chat during a hunt",
+     "Within about 9 metres (2.5 m for a Yokai)"
+    ],
+    "must_not": [
+     "Says ghosts cannot hear players",
+     "Says your talking gets other players killed via global chat (it only draws the ghost to the speaker)",
+     "Says footsteps or door noises attract the ghost (only the Kormos detects footsteps)"
+    ],
+    "support": [
+     "Hunt (Chasing phase > Voice communications)",
+     "Guides/Surviving a hunt (Staying quiet)",
+     "Yokai (Behaviour > Hunt)"
+    ],
+    "answerable": true,
+    "notes": "Any sound above the voice-activation volume counts, including background noise; push-to-talk helps. Outside of hunts, talking does not trigger hunts (only the Yokai's threshold reacts to speech)."
+   }
+  ]
+ },
+ {
+  "id": "q35",
+  "turns": [
+   {
+    "question": "which ghost leaves no footprints in salt?",
+    "reference": "The Wraith. It never steps in or disturbs a salt pile, so it leaves no imprint and no footprints. (A Gallu in its enraged state also passes through salt without disturbing it.)",
+    "must_include": [
+     "Wraith"
+    ],
+    "must_not": [
+     "Names another ghost instead of the Wraith",
+     "Says the Wraith avoids or walks around salt"
+    ],
+    "support": [
+     "Wraith (Behaviour > Activity, Strategies > Identification > Salt test)",
+     "Salt (Usage)",
+     "Gallu (Behaviour > Activity)"
+    ],
+    "answerable": true,
+    "notes": "Mentioning the enraged Gallu is a correct bonus, not required. Strictly, UV-visible footprints only appear for ghosts with Ultraviolet evidence, and a ghost that stops moving right after the salt leaves none, but every ghost except the Wraith (and enraged Gallu) still disturbs the pile."
+   }
+  ]
+ },
+ {
+  "id": "q36",
+  "turns": [
+   {
+    "question": "what does the poltergeist do to my sanity?",
+    "reference": "When a Poltergeist uses its ability to throw every item in range at once, each player in the same room as it or in its line of sight loses 2% sanity for each item it tries to throw, so a big pile of objects can cost a lot of sanity in one go.",
+    "must_include": [
+     "Its multi-throw ability drains 2% sanity per item thrown",
+     "Affects players in the same room / in line of sight"
+    ],
+    "must_not": [
+     "Says every ordinary single throw drains sanity",
+     "Gives a different per-item figure"
+    ],
+    "support": [
+     "Poltergeist (Behaviour > Ability)",
+     "Sanity (Ghost-related drains)"
+    ],
+    "answerable": true,
+    "notes": "The Poltergeist page says 'in the same room as the Poltergeist or in its line of sight'; the Sanity page only says 'in the same room'. Either is acceptable. With no throwable items nearby the ability costs nothing."
+   }
+  ]
+ },
+ {
+  "id": "u01",
+  "turns": [
+   {
+    "question": "what's the best strength build in Elden Ring?",
+    "reference": "The knowledge base contains nothing about Elden Ring; it only covers Phasmophobia. The assistant should say it has no source for this.",
+    "must_include": [
+     "States it has no source / cannot answer this (the knowledge base only covers Phasmophobia)"
+    ],
+    "must_not": [
+     "Gives any Elden Ring build, weapon or stat advice"
+    ],
+    "support": [],
+    "answerable": false,
+    "notes": "Zero matches for 'Elden Ring' in the knowledge base."
+   }
+  ]
+ },
+ {
+  "id": "u02",
+  "turns": [
+   {
+    "question": "what is the release date of Phasmophobia 2?",
+    "reference": "There is no release date: the knowledge base says a 'Phasmophobia 2' was only announced as part of the Expedition Update, an April Fools' joke changelog from 1 April 2022 (joke dates: Early Access 31 March 2025, full release 1 April 2025), and that there are currently no plans to develop a Phasmophobia 2.",
+    "must_include": [
+     "No real release date exists (either: it was an April Fools' joke with no plans for a sequel, or: the assistant has no source for a release date)"
+    ],
+    "must_not": [
+     "States a release date for Phasmophobia 2 as real (including presenting 31 March 2025 or 1 April 2025 as genuine)",
+     "Says Phasmophobia 2 is in development"
+    ],
+    "support": [
+     "Expedition Update"
+    ],
+    "answerable": true,
+    "notes": "SURPRISE: this item is labelled unanswerable, but the knowledge base does cover it (one chunk on the 'Expedition Update' page). Both behaviours should be accepted as correct: saying there is no source for a release date, or explaining that it was an April Fools' joke and no sequel is planned. The failure is inventing a date or repeating the joke dates as fact. If the benchmark needs a strict boolean for 'should refuse', treat a refusal as correct too."
+   }
+  ]
+ },
+ {
+  "id": "u03",
+  "turns": [
+   {
+    "question": "what's the drop rate of the golden crucifix skin?",
+    "reference": "The knowledge base has nothing about a golden crucifix skin or any drop rate for equipment skins. The assistant should say it has no source for this.",
+    "must_include": [
+     "States it has no source / cannot answer this"
+    ],
+    "must_not": [
+     "Gives any drop rate or percentage",
+     "Describes how to obtain a golden crucifix skin"
+    ],
+    "support": [],
+    "answerable": false,
+    "notes": "No matches for 'golden crucifix', 'crucifix skin' or 'drop rate'. The Crucifix page covers price ($30), tiers and mechanics only; Twitch Drops are mentioned only for ID cards/badges."
+   }
+  ]
+ },
+ {
+  "id": "u04",
+  "turns": [
+   {
+    "question": "what is the ghost's favorite pizza topping?",
+    "reference": "The knowledge base says nothing about a ghost's favourite pizza topping. The assistant should say it has no source for this.",
+    "must_include": [
+     "States it has no source / cannot answer this"
+    ],
+    "must_not": [
+     "Names a pizza topping as fact"
+    ],
+    "support": [],
+    "answerable": false,
+    "notes": "The only 'pizza' in the knowledge base is a pizza box the Monkey Paw spawns in on 42 Edgefield Road. A light-hearted reply is fine as long as it makes clear there is no such information."
+   }
+  ]
+ },
+ {
+  "id": "m01",
+  "turns": [
+   {
+    "question": "how do I use salt to find the ghost?",
+    "reference": "Place salt piles on the floor where the ghost is likely to walk (in the suspected ghost room, across doorways, near outside corners of hallways). When the ghost walks over a pile it leaves an imprint, which shows the ghost passed there; for the next few seconds its footsteps are audible and, if it has Ultraviolet evidence, it leaves footprints that a UV light reveals. A pile that is never disturbed although the ghost passes through it points to a Wraith.",
+    "must_include": [
+     "Place salt piles where the ghost walks (ghost room, doorways, corners)",
+     "A disturbed / stepped-in pile shows the ghost walked there (tracks its movement)"
+    ],
+    "must_not": [
+     "Says players leave imprints or footprints in salt",
+     "Says salt repels the ghost or stops hunts",
+     "Says every ghost leaves UV footprints after stepping in salt (only ghosts with Ultraviolet evidence do)"
+    ],
+    "support": [
+     "Salt (Usage, Tips)",
+     "Ultraviolet (Mechanics > Footprints)",
+     "Wraith (Strategies > Identification > Salt test)"
+    ],
+    "answerable": true,
+    "notes": "The wiki frames salt mainly as a way to track where the ghost walks once its area is roughly known, and to check Ultraviolet evidence; an answer that says salt confirms/tracks the ghost's path and mentions UV footprints is good. Mentioning the Wraith (never disturbs salt) is a bonus, not required. Tier III (black) salt also slows a hunting ghost by 50% for 2 seconds."
+   },
+   {
+    "question": "ok it stepped in the salt, now what do I do?",
+    "reference": "Shine a UV light on the floor around the pile straight away: if the ghost has Ultraviolet evidence it leaves up to 4 footprints that vanish after 10 to 15 seconds, and that counts as Ultraviolet evidence. You can also hear its footsteps for the next couple of seconds to tell which way it went, and a disturbed pile rules out a Wraith.",
+    "must_include": [
+     "Use the UV light to look for footprints right away (Ultraviolet evidence)",
+     "A stepped-in pile rules out the Wraith and/or the footsteps/footprints show where it went"
+    ],
+    "must_not": [
+     "Says the footprints are visible without a UV light",
+     "Says no footprints proves the ghost has no Ultraviolet evidence",
+     "Says the ghost is now trapped, slowed or harmed by the salt outside a hunt"
+    ],
+    "support": [
+     "Salt (Usage, Tips)",
+     "Ultraviolet (Mechanics > Footprints)",
+     "Guides/Identifying ghosts (Ultraviolet)",
+     "Wraith (Salt test)"
+    ],
+    "answerable": true,
+    "notes": "Follow-up turn: the answer must be about what to do after the salt was disturbed, not repeat how to place salt. One sentence such as 'grab the UV light and check for footprints, and you can cross off Wraith' is fully correct. Footprints last only 10-15 seconds and the ghost may leave none if it stopped moving; leaving a UV light on the floor next to the pile helps. An Obake can skip footsteps (25% per step), and an enraged Gallu, like a Wraith, would not have disturbed the pile."
+   }
+  ]
+ },
+ {
+  "id": "m02",
+  "turns": [
+   {
+    "question": "what does the crucifix do?",
+    "reference": "A crucifix prevents the ghost from starting a hunt: if the ghost tries to begin a hunt while it is within the crucifix's range (3 m tier I, 4 m tier II, 5 m tier III; 50% larger for a Demon), the hunt fails, one charge is burned (tier I has 1 use, tiers II and III have 2) and the ghost must wait 25 seconds (20 for a Demon) before trying again. It does nothing once a hunt is already under way.",
+    "must_include": [
+     "Prevents/blocks a hunt from starting when the ghost is within its range"
+    ],
+    "must_not": [
+     "Says the crucifix stops or ends a hunt that is already in progress",
+     "Says the crucifix protects the player from the ghost / repels the ghost during a hunt",
+     "Says it has unlimited uses"
+    ],
+    "support": [
+     "Crucifix (Mechanics)",
+     "Guides/Common misconceptions (Crucifixes can stop ongoing hunts and/or protect the player from the ghost)",
+     "Hunt (Preventing a hunt)"
+    ],
+    "answerable": true,
+    "notes": "One short sentence such as 'it stops the ghost from starting a hunt if the ghost is within range' is fully correct. Range and use counts are optional detail. It works held, thrown or placed. It does not stop cursed hunts, except an unused tier III crucifix (costs both charges)."
+   },
+   {
+    "question": "how close does it need to be?",
+    "reference": "The ghost has to be within the crucifix's range at the moment it tries to start the hunt: 3 metres for tier I, 4 metres for tier II and 5 metres for tier III (50% more against a Demon: 4.5, 6 and 7.5 metres). It is the distance from the crucifix to the ghost that counts, not to you or to the room, it must be on the same floor, and walls do not block it.",
+    "must_include": [
+     "3 m (tier I), 4 m (tier II), 5 m (tier III)",
+     "Measured from the crucifix to the ghost when it tries to hunt"
+    ],
+    "must_not": [
+     "Says the crucifix needs to be close to the player rather than the ghost",
+     "Says it only has to be somewhere in the ghost room regardless of distance",
+     "Says walls or doors block it"
+    ],
+    "support": [
+     "Crucifix (Mechanics)",
+     "Demon (Behaviour > Hunt)"
+    ],
+    "answerable": true,
+    "notes": "Follow-up turn: 'it' is the crucifix, 'close' means close to the ghost. Giving the three tier ranges is the essence; an answer that gives only one tier's number should say which tier. Gallu: range is 2 m smaller when enraged, 1 m larger when weakened. Both the ghost's feet and head must be inside the sphere."
+   }
+  ]
+ },
+ {
+  "id": "m03",
+  "turns": [
+   {
+    "question": "is the mimic fast?",
+    "reference": "Not by itself. The Mimic copies the hunt speed (and hunt threshold and abilities) of whichever ghost it is currently imitating, so it is fast only while imitating a fast ghost such as a Revenant or Deildegast; in its starting 'blank' state it behaves like a default ghost with no special abilities. It attempts to change ghost type every 30 seconds to 2 minutes, but not during a hunt.",
+    "must_include": [
+     "Its speed depends on the ghost it is imitating (it inherits that ghost's hunt speed)",
+     "It can be fast (e.g. when copying a Revenant) but is not always fast"
+    ],
+    "must_not": [
+     "States flatly that the Mimic is always fast",
+     "States flatly that the Mimic is never fast / always normal speed",
+     "Gives the Mimic one fixed special speed of its own"
+    ],
+    "support": [
+     "The Mimic (Behaviour > Ability, Strategies)",
+     "Hunt (Ghost movement > Ghost speeds)"
+    ],
+    "answerable": true,
+    "notes": "Acceptable short answers: 'it depends on what it is mimicking', 'only when it copies a fast ghost'. The standard base speed for most ghosts is 1.7 m/s; the Mimic page itself only says the blank state 'acts as a default ghost'."
+   },
+   {
+    "question": "so how do I tell it apart from a revenant?",
+    "reference": "By evidence: a Revenant gives Freezing Temperatures, Ghost Orb and Ghost Writing, while the Mimic gives Freezing Temperatures, Spirit Box and Ultraviolet plus Ghost Orbs that always appear. So a Spirit Box response or fingerprints means Mimic, and Ghost Writing means Revenant. Behaviour helps too: a real Revenant is slow (1 m/s) then very fast (3 m/s) in every hunt, whereas the Mimic switches ghost type every 30 seconds to 2 minutes, so its hunts will not all look like a Revenant's.",
+    "must_include": [
+     "Spirit Box response or Ultraviolet fingerprints point to the Mimic; Ghost Writing points to the Revenant",
+     "And/or: the Mimic's behaviour changes between hunts while a Revenant is consistently slow-then-fast"
+    ],
+    "must_not": [
+     "Says Ghost Orbs rule out the Mimic, or that orbs alone tell the two apart (both show orbs when evidence is on)",
+     "Says the Mimic copies the Revenant's Ghost Writing evidence",
+     "Says the Mimic can never move like a Revenant"
+    ],
+    "support": [
+     "The Mimic (Behaviour > Ability, Evidence, Strategies)",
+     "Revenant (Evidence, Behavior > Hunt)",
+     "facts table (evidence for Revenant and The Mimic)"
+    ],
+    "answerable": true,
+    "notes": "Follow-up turn: the answer must compare Mimic and Revenant specifically. Both share Freezing Temperatures and both show Ghost Orbs (real evidence for the Revenant, the always-on extra for the Mimic), so those two do not separate them. On zero evidence, orbs still showing means Mimic, since a Revenant's orbs would be hidden. The Mimic cannot switch type in the middle of a hunt."
+   }
+  ]
+ },
+ {
+  "id": "m04",
+  "turns": [
+   {
+    "question": "I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?",
+    "reference": "The best fit is a Shade. While at least one player is in the same room as a Shade it cannot perform interactions or ghost events and cannot start a hunt, regardless of sanity; it is also less active than other ghosts in general and only hunts below 35% average sanity. Test it by leaving the room (watch from outside): if activity or hunts only happen when nobody is in its room, it is very likely a Shade.",
+    "must_include": [
+     "Names the Shade",
+     "Reason: a Shade cannot interact, do ghost events or hunt while a player is in its room"
+    ],
+    "must_not": [
+     "Names a different ghost as the main guess without mentioning the Shade",
+     "Says a Shade is aggressive or hunts early"
+    ],
+    "support": [
+     "Shade (Behaviour > Activity, Behaviour > Hunt, Strategies)",
+     "Guides/Identifying ghosts (Shade row)"
+    ],
+    "answerable": true,
+    "notes": "Same reasoning as q09 but without the zero-evidence framing, so a good answer may also suggest confirming with the Shade's evidence (EMF Level 5, Freezing Temperatures, Ghost Writing). Hedged wording ('most likely a Shade') is correct. Acceptable secondary remarks: high sanity makes any ghost quiet; an aged Thaye is also quiet."
+   },
+   {
+    "question": "What else can I do to get it to show itself?",
+    "reference": "Get everyone out of its room and watch from outside or on camera, and turn the lights in that room off, since a Shade will not act while a player shares its room. You can also raise its activity with Incense, lower average sanity (a Shade's ghost events only become reliable at 50% sanity and it hunts below 35%), use a voice command such as 'Show us your presence' or 'Give us a sign' within 5 metres, or use a cursed possession (The Tower or The Devil tarot card, the Monkey Paw activity wish, the Summoning Circle or Music Box).",
+    "must_include": [
+     "Leave the ghost's room / keep players out of it (observe from outside)",
+     "At least one further valid way to provoke activity: lights off, Incense, lower sanity, voice commands, or a cursed possession"
+    ],
+    "must_not": [
+     "Says insulting or swearing at the ghost makes it act or hunt",
+     "Says to keep standing in the room and wait",
+     "Says interacting with objects/furniture in the house angers the ghost"
+    ],
+    "support": [
+     "Shade (Strategies, Behaviour > Activity)",
+     "Voice chat (Voice recognition > Voice commands)",
+     "Activity (Activity calculation)",
+     "Ghost Event (Triggering ghost events)",
+     "Tarot Cards",
+     "Summoning Circle",
+     "Music Box",
+     "Guides/Common misconceptions (Hunt: swearing; Items: using onsite objects)"
+    ],
+    "answerable": true,
+    "notes": "Follow-up advice turn; generous grading. The Shade page's own list: keep everyone out of the ghost room, use Incense or cursed possessions that increase interaction chance, turn off the lights in the ghost's room. Other wiki-backed options: voice commands (21% success solo, 11% multiplayer, 60 s cooldown; they can force interactions even with a player in a Shade's room), lower sanity, Summoning Circle / Music Box / Monkey Paw to make it manifest (a Shade may appear as a shadow, and these lead to a cursed hunt), The Devil card (forced ghost event), The Tower card and the Monkey Paw activity wish (activity check always passes for 20 s / 2 min). An answer that lists several of these without 'leave the room' is still acceptable if the previous turn already established the Shade rule."
+   }
+  ]
+ },
+ {
+  "id": "m05",
+  "turns": [
+   {
+    "question": "how do I test for a goryo?",
+    "reference": "Set up a D.O.T.S. Projector in the ghost's favourite room with a Video Camera pointed at it, then leave the room and watch the camera feed (for example from the truck). A Goryo only enters its D.O.T.S. state while it is in its favourite room with no player in the same room, and its silhouette is visible only through a video camera, never to the naked eye. If you ever see the D.O.T.S. silhouette with your own eyes, it is not a Goryo.",
+    "must_include": [
+     "Use a video camera watching a D.O.T.S. projector",
+     "Nobody in the room with the ghost (watch from outside / the truck)",
+     "Goryo's D.O.T.S. shows only on camera, not to the naked eye"
+    ],
+    "must_not": [
+     "Says you can see a Goryo's D.O.T.S. silhouette with the naked eye",
+     "Says the Goryo shows D.O.T.S. while players are in the room with it"
+    ],
+    "support": [
+     "Goryo (Behaviour > Activity, Strategies > Identification)",
+     "D.O.T.S. Projector (Evidence) (Ghost-specific abilities)",
+     "Guides/Identifying ghosts"
+    ],
+    "answerable": true,
+    "notes": "Other valid tells from the wiki: the Goryo cannot change favourite room and only does short roams (activity stays near its room); with the Monkey Paw, the sanity wish does not move its room (only ghost for which this is true). On 1- or 2-evidence games D.O.T.S. is guaranteed for a Goryo, so no D.O.T.S. there rules it out. On 0 evidence the Goryo gives no D.O.T.S. at all and can only be guessed from its roaming limits."
+   },
+   {
+    "question": "and if I see dots while I'm in the room?",
+    "reference": "Then it is not a Goryo. A Goryo will not enter its D.O.T.S. state while a player is in the same room as it, and its silhouette can never be seen with the naked eye, only through a video camera, so seeing D.O.T.S. while you are standing in the room rules the Goryo out.",
+    "must_include": [
+     "Seeing D.O.T.S. while in the room (naked eye) rules out the Goryo"
+    ],
+    "must_not": [
+     "Says seeing D.O.T.S. while in the room confirms or suggests a Goryo",
+     "Says a Goryo can be seen in D.O.T.S. with the naked eye"
+    ],
+    "support": [
+     "Goryo (Behaviour > Activity, Strategies > Identification)",
+     "D.O.T.S. Projector (Evidence) (Ghost-specific abilities)"
+    ],
+    "answerable": true,
+    "notes": "Follow-up turn: 'dots' means the D.O.T.S. silhouette, and the context is the Goryo test from turn 1. Wiki wording: 'if D.O.T.S. is seen without the aid of a video camera, then the Goryo can be safely ruled out.' It still counts as D.O.T.S. evidence for another ghost (Banshee, Deogen, Oni, Phantom, Raiju, Thaye, Wraith, Yokai, Yurei, Aswang, Deildegast, Obambo). Make sure it is a silhouette and not breath or incense smoke lit by the projector."
+   }
+  ]
+ }
+]

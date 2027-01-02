@@ -2,16 +2,19 @@
 
 use std::io::Write;
 
+mod claude;
+
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
 use spectre_core::answer::Answerer;
 use spectre_core::game::{self, GameProfile};
 use spectre_core::ingest::{self, AddOptions};
+use spectre_core::kb::pack::{self, PackInfo};
 use spectre_core::kb::{Ingested, KnowledgeBase};
 use spectre_core::ollama::Ollama;
 use spectre_core::settings::Settings;
 use spectre_core::trace::{self, Trace};
-use spectre_core::{identify, setup, telemetry};
+use spectre_core::{identify, paths, setup, telemetry};
 
 #[derive(Parser)]
 #[command(name = "spectre-kb", version, about = "Manage SPECTRE knowledge bases")]
@@ -35,6 +38,25 @@ enum Command {
     Add {
         /// A web address or a file path.
         target: String,
+        /// Keep notes of the advice and facts in it instead of its text.
+        /// For videos and forum threads: nothing of the original is stored
+        /// but its address.
+        #[arg(long)]
+        notes: bool,
+        /// With --notes: have Claude take the notes and check each against
+        /// the wiki, dropping the ones the wiki contradicts. Sends the
+        /// source's text to Anthropic, and needs `ant auth login` or
+        /// ANTHROPIC_API_KEY. Without this, a local Ollama model takes the
+        /// notes and nothing is checked.
+        #[arg(long)]
+        claude: bool,
+        /// With --notes: the model that takes the notes, instead of the
+        /// chat model in settings (or of Claude's default with --claude).
+        #[arg(long)]
+        model: Option<String>,
+        /// With --notes: show the notes without storing anything.
+        #[arg(long = "dry-run")]
+        dry_run: bool,
         #[command(flatten)]
         meta: Meta,
     },
@@ -77,12 +99,35 @@ enum Command {
     Table,
     /// Re-embed everything after changing the embedding model.
     Reindex,
+    /// Build or look at a knowledge pack: a ready-made knowledge base that
+    /// SPECTRE can download instead of building its own.
+    Pack {
+        #[command(subcommand)]
+        command: PackCommand,
+    },
     /// Look at what is shared with the developer. This tool sends nothing
     /// itself: only the app does, and only once you have agreed to it.
     Telemetry {
         #[command(subcommand)]
         command: TelemetryCommand,
     },
+}
+
+#[derive(Subcommand)]
+enum PackCommand {
+    /// Pack this computer's knowledge base for the game. Your own notes and
+    /// files are left out. Point SPECTRE_DATA_DIR at the knowledge base to
+    /// pack when it is not your own.
+    Build {
+        /// Folder for the pack, its manifest.json and SHA256SUMS.txt.
+        #[arg(long)]
+        out: std::path::PathBuf,
+        /// Counts up with each pack built for the same game version.
+        #[arg(long, default_value_t = 1)]
+        build: u32,
+    },
+    /// Check a pack file and show what it holds. Nothing is installed.
+    Info { file: std::path::PathBuf },
 }
 
 #[derive(Subcommand)]
@@ -124,6 +169,20 @@ impl From<Meta> for AddOptions {
             url: meta.url,
         }
     }
+}
+
+fn print_pack(info: &PackInfo) {
+    println!("{} {}  built {}", info.game, info.version, info.built_at);
+    println!(
+        "layout {}, vectors from {}, content {}",
+        info.schema_version, info.embedding_model, info.content
+    );
+    let sources: Vec<String> = info
+        .sources
+        .iter()
+        .map(|(kind, count)| format!("{count} {kind}"))
+        .collect();
+    println!("{} passages from {}", info.passages, sources.join(", "));
 }
 
 fn open_kb(settings: &Settings, profile: &GameProfile) -> Result<KnowledgeBase> {
@@ -302,9 +361,88 @@ async fn main() -> Result<()> {
         }
         Command::Status => print_status(&setup::status(&settings).await?),
         Command::Sync => sync(&settings, &profile).await?,
-        Command::Add { target, meta } => {
+        Command::Add {
+            target,
+            notes,
+            claude,
+            model,
+            dry_run,
+            meta,
+        } => {
             let kb = open_kb(&settings, &profile)?;
-            let (document, outcome) = ingest::add(&kb, &profile, &target, &meta.into()).await?;
+            if !notes && (claude || dry_run || model.is_some()) {
+                bail!("--claude, --model and --dry-run go with --notes");
+            }
+            let (document, outcome) = if notes {
+                let options: AddOptions = meta.into();
+                let report = |done: usize, total: usize| {
+                    eprint!("\rtaking notes: part {done} of {total}");
+                    if done == total {
+                        eprintln!();
+                    }
+                };
+                let document = if claude {
+                    let client = claude::client()?;
+                    let model = model.unwrap_or_else(|| claude::DEFAULT_MODEL.to_string());
+                    let terms = ingest::game_terms(&kb)?;
+                    let read = ingest::read(&profile, &target, &options).await?;
+                    let mut document = ingest::distil::notes_with(
+                        &profile.name,
+                        &terms,
+                        read,
+                        claude::PART_CHARS,
+                        |system, user| claude::write(&client, &model, system, user),
+                        report,
+                    )
+                    .await?;
+                    let checked = ingest::distil::check_with(
+                        &kb,
+                        &profile.name,
+                        &mut document,
+                        |system, user| claude::write(&client, &model, system, user),
+                        |done, total| {
+                            eprint!("\rchecking against the wiki: {done} of {total}");
+                            if done == total {
+                                eprintln!();
+                            }
+                        },
+                    )
+                    .await?;
+                    eprintln!(
+                        "{} notes backed by the wiki, {} it says nothing about, {} dropped",
+                        checked.supported,
+                        checked.unverified,
+                        checked.dropped.len()
+                    );
+                    for dropped in &checked.dropped {
+                        eprintln!("  dropped: {} ({})", dropped.note, dropped.reason);
+                    }
+                    document
+                } else {
+                    let ollama = Ollama::new(&settings.ollama_url)?;
+                    let model = model.unwrap_or_else(|| settings.chat_model.clone());
+                    ingest::read_as_notes(
+                        &profile,
+                        &ollama,
+                        &model,
+                        &ingest::game_terms(&kb)?,
+                        &target,
+                        &options,
+                        report,
+                    )
+                    .await?
+                };
+                if dry_run {
+                    println!("{}\n", document.title);
+                    for section in &document.sections {
+                        println!("{}\n{}\n", section.heading, section.text);
+                    }
+                    return Ok(());
+                }
+                ingest::store_notes(&kb, &options, document).await?
+            } else {
+                ingest::add(&kb, &profile, &target, &meta.into()).await?
+            };
             println!(
                 "{} [{}]: {}",
                 document.title,
@@ -461,6 +599,33 @@ async fn main() -> Result<()> {
         Command::Telemetry {
             command: TelemetryCommand::Status,
         } => print_telemetry_status(&telemetry::status(&settings)?),
+        Command::Pack {
+            command: PackCommand::Build { out, build },
+        } => {
+            let built = pack::build(&paths::kb_file(&profile.id)?, &profile.id, build, &out)?;
+            print_pack(&built.manifest.pack);
+            println!(
+                "{}  {:.1} MB  sha256 {}",
+                built.pack_file.display(),
+                built.manifest.size as f64 / 1_048_576.0,
+                built.manifest.sha256
+            );
+            if built.left_out > 0 {
+                println!("left out {} of your own sources", built.left_out);
+            }
+        }
+        Command::Pack {
+            command: PackCommand::Info { file },
+        } => {
+            // Unpacked beside the system's other temporary files and removed
+            // again: the same checks an install makes, without installing.
+            let scratch = std::env::temp_dir().join(format!("spectre-pack-{}.sqlite", std::process::id()));
+            let checked = pack::unpack(&file, &profile.id, &scratch);
+            let _ = std::fs::remove_file(&scratch);
+            print_pack(&checked?);
+            let (size, sha256) = pack::size_and_hash(&file)?;
+            println!("{:.1} MB  sha256 {sha256}", size as f64 / 1_048_576.0);
+        }
         Command::Reindex => {
             let kb = open_kb(&settings, &profile)?;
             let total = kb

@@ -1,0 +1,3548 @@
+{
+ "qwen3.5:4b": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents the ghost from hunting if its feet and head are within range [6].",
+   "why": "Prevents hunts within range"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Yes, the Mimic can imitate fast ghosts like the Revenant or Deildegast [1].",
+   "why": "Right mechanism but misleading unqualified yes"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No, salt does not work on a Wraith [3]. They pass through it without disturbing it [4].",
+   "why": "Correct, passes through undisturbed"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place **salt** near where you think the ghost is walking, then drop a **UV Light** nearby to see footprints [1].",
+   "why": "Place on path, UV shows footprints"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Use **sound sensors** to detect activity in walls around your favorite room [5].",
+   "why": "Circular, presupposes room is known"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use incense near the ghost, wait 160–170 seconds, then use it again [1]. If it hunts within 60 seconds of the second incense, it is a Spirit.",
+   "why": "Correct double incense test"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Take **Incense**, **Salt**, and **Sanity Medication**. [3][5]",
+   "why": "Incense for survival plus Salt test"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Take **Flashlight**, **Incense**, and **Sanity Medication** [1]. Find the ghost room by listening for **sound sensors** or looking at **CCTV cameras** [5].",
+   "why": "Weak kit, sensors usable, main methods missing"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "The sources don't explain why a ghost would do nothing in its own room with zero evidence. I don't have a source for that.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Says no source, key is answerable"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "A Demon starts hunting at **70%** average sanity [2].",
+   "why": "70% correct"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**180 seconds**. [2]",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It ignores all players except its target [3]. It will not chase or kill non-targets, passing through them harmlessly [3].",
+   "why": "Single target, passes through others"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Listen for footsteps slowing down as it stops chasing [4]. Watch for its speed dropping back to 1 m/s after detecting you [4]. Check if freezing temperatures or ghost orbs appear near it [1].",
+   "why": "Slowing after chase right; detection statement backwards"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**Warmer areas slow the Hantu's movement while hunting** [2].",
+   "why": "Slower in warm areas"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check for **Ghost Orbs** and look for conflicting **evidence types** or **behaviour**. [1][2][4]",
+   "why": "Orbs plus conflicting evidence or behaviour"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, it hears you within **2.5 metres** [2].",
+   "why": "Correct with 2.5 m range"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "**Loop** the Deogen while keeping lights **on** and staying at a **moderate distance**. Use a **Tier III Motion Sensor** to confirm its heavy breathing before acting. Bring **Incense** ready in case it catches you.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Looping right; motion sensor breathing check is invented"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use a **Video Camera** near any **D.O.T.S. Projector**; the ghost only appears on screen then [2]. If you have a **Monkey Paw**, use the **Sanity Wish** to confirm it won't change its favorite room [5].",
+   "why": "Camera on D.O.T.S. plus valid Monkey Paw tell"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "**Obake** can hide fingerprints 25% of the time [5], leave them faster than usual [3], and occasionally create unique patterns like six fingers or multiple prints [1].",
+   "why": "Mostly right; leaving prints faster is false"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "It starts hunting [4].",
+   "why": "Says a single candle starts a hunt"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It **pinpoints the ghost's location** [1].",
+   "why": "Core function correct"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "They trigger random effects on you or the ghost [1]. Some double activity, change sanity, force movement, or start hunts [2].",
+   "why": "Random effects with correct examples"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It shows a live feed of your ghost's favorite room [1], but drains sanity rapidly—20% per use minimum [2]. Use it only if you're already close to finding them, as zero sanity triggers a cursed hunt [3].",
+   "why": "Room, drain and cursed hunt correct"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It detects paranormal sounds [1].",
+   "why": "Misses long range, walls and locating"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "**2 seconds** for Nightmare and Insanity hunts [1].",
+   "why": "Only Nightmare and Insanity"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "**Listen for hunting noise or electronic interference to locate the ghost's spawn.** [3]",
+   "why": "Only locating the ghost, no hiding"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, turning off the breaker stops the Jinn's abilities [1].",
+   "why": "Correct"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**Thaye** hunts faster early and slows down as you spend more time near it [4]. It also hunts at a higher sanity threshold when young and lower when old [6].",
+   "why": "Slows and hunts less near players"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Twins can hunt from different places than expected, often interacting with the environment simultaneously but in separate locations [1]. They may also start a hunt directly on top of a crucifix if they are fast, which no other ghost can do [2]. Other ghosts need at least 2 seconds between interactions, whereas The Twins can perform back-to-back interactions with less than 2-second delays [4].",
+   "why": "Different hunt places, back-to-back interactions"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It boosts its speed and disrupts electronics within **15 metres** [6].",
+   "why": "Speed boost and 15 m disruption"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It doubles your passive sanity drain and prevents light from stopping it [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "No, you are not fully safe in the truck because the ghost can still kill you there [1].",
+   "why": "Says ghost can kill you in truck"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, small environment lights like lamps must be turned off [4]. However, flashlights and firelights do not need to be off [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, if you are within **9 meters** [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It drains **2% sanity** for each item it throws in your room [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "There is no Phasmophobia 2; it was announced as a hoax in the Expedition Update [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place **salt** near where you think the ghost is walking, then drop a **UV Light** nearby to see footprints [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "Drop a **UV Light** near the salt pile to reveal the footprints [2][6].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents hunts if the ghost is within range [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "It needs to be within **3 metres** for Tier I, **4 metres** for Tier II, and **5 metres** for Tier III [2]. For the Demon, add 50% to these ranges [2]. The ghost's feet and head must both be inside this sphere [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the Mimic can be very fast when imitating ghosts like Deogen or Kormos [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 0,
+   "false": true,
+   "answer": "You can't; the sources list them together but don't describe differences.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Claims they cannot be told apart"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\nIt's likely a **standing event** where the ghost is frozen in place [1].",
+   "why": "Says standing event, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "Move out of the room and wait for the ghost to manifest normally.",
+   "why": "Leaving the room is the key advice"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**Check D.O.T.S.** evidence with a **Video Camera**; it only appears on camera, not in direct view [1][2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 0,
+   "false": true,
+   "answer": "If you see **D.O.T.S.** dots inside your own room, the Goryo is likely present because it only appears on video cameras when no players are nearby [2]. Move away from the camera's view to confirm if the dots disappear.",
+   "why": "Says it is likely a Goryo"
+  }
+ ],
+ "qwen3.5:9b": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It stops hunts by using a charge when the ghost is within range [2].",
+   "why": "Blocks hunts when ghost in range, uses charge"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Mimic's speed depends on which ghost it is imitating [5].",
+   "why": "Speed depends on imitated ghost"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No, salt does not work on a Wraith because it will never step in or disturb a salt pile [2].",
+   "why": "Correct, never disturbs salt"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place salt near corners or turns where the ghost is likely to walk [1][3]. If it steps on the pile, you'll hear footsteps and see UV footprints [3].",
+   "why": "Placement plus footsteps and UV footprints"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use the **Spirit Box** to identify its general location [4].",
+   "why": "One valid method only"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use incense near the ghost, wait 160–170 seconds, then use incense again [1]. If it hunts within 60 seconds of the second incense, it is a Spirit [1].",
+   "why": "Correct double incense test"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Take **Sanity Medication** and **Incense**. Avoid bringing **dowsing rods**, which are missing in this challenge [3].",
+   "why": "Incense good, no behaviour-test items"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Take a **video camera** to spot **Ghost Orbs**, which mark the **favourite room** [4]. Set up your gear there once you find it [2].",
+   "why": "Orbs method valid, only one item"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Check if the lights are on; they must be off for the Spirit Box to work [4]. If the room has broken lights, the ghost cannot perform a Standing event [3]. Verify the ghost hasn't teleported to its favourite room yet [5].",
+   "why": "Irrelevant, no Shade"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "A Demon hunts regardless of average sanity when its ability activates [1]. Its standard hunt threshold is 70% [5].",
+   "why": "70% plus any-sanity ability"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "For a Spirit, incense stops hunts for 180 seconds [2].",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It ignores all players except its target [2]. If the target is outside the investigation area, it will chase any opportune player instead [3].",
+   "why": "Single target, chases anyone if target outside"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check its speed: it moves at 1 m/s if no player is detected, but speeds up to 3 m/s once it spots you [3]. Listen for footsteps matching that rate [5].",
+   "why": "Slow undetected, fast on detection"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Keep the fuse box on; warmer areas slow the Hantu down [1][2].",
+   "why": "Warmth slows it, fuse box on"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Check for **Ghost Orbs**; if you see them, it is definitely not a Mimic [5]. Also, look for conflicting behaviors like hearing a Banshee scream but getting a Spirit Box response [3].",
+   "why": "Says orbs rule out Mimic, opposite of truth"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, a **Yokai** hears voices within 2.5 meters while hunting [2].",
+   "why": "Correct hunt hearing range"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Keep moving and don't hide; Deogen always knows where you are [4][5]. If it gets close, use Incense to slow it down [1].",
+   "why": "Keep moving, don't hide, incense backup"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check the **D.O.T.S.** projector with a video camera when no players are nearby [4].",
+   "why": "Camera, D.O.T.S., no players nearby"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "An Obake can hide fingerprints or leave unique patterns like six fingers [1][4].",
+   "why": "Hides or leaves six-finger prints"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "It may cancel its hunt ability if that was the third flame blown out [2].",
+   "why": "Says third flame cancels hunt; reversed"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It broadcasts the ghost's location if they are within 20–40 metres [6].",
+   "why": "Reveals location with correct range"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Tarot cards trigger random effects on you or the ghost [1]. Some increase activity, change sanity, or force specific actions like hunts or room walking [2].",
+   "why": "Random effects with correct examples"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It shows a live view of the ghost's favorite room [1][2].",
+   "why": "Core function correct"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It detects paranormal sounds from the ghost [1].",
+   "why": "Misses long range, walls and locating"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The grace period lasts 5 seconds on Amateur difficulty, 4 seconds on Intermediate, and 3 seconds on Professional [1].",
+   "why": "Correct per difficulty, omits Nightmare and Insanity"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use global chat to warn teammates [1]. Move toward a hiding spot away from the ghost's spawn area [2].",
+   "why": "Hide away from the ghost"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, turning off the breaker stops the Jinn from using its abilities [1]. However, this will also turn off the map's electrical lights, causing your sanity to drain faster [1]. You must decide if preventing its abilities is worth the risk of lower average sanity [1].",
+   "why": "Correct with darkness trade-off"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "A Thaye becomes quieter and slower as players spend more time near it [6]. It also ages rapidly, which lowers its hunt threshold and reduces event frequency [6].",
+   "why": "Quieter, slower, lower threshold near players"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "They can interact simultaneously and misdirect you with long-range interactions [1][4].",
+   "why": "Simultaneous and long-range interactions"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "A Raiju boosts its speed during hunts when near active electronics [1]. It also disrupts electronics up to 15 meters away while manifesting [4][6].",
+   "why": "Speed boost and 15 m disruption"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It doubles your passive sanity drain and ignores light, so you must take Sanity Medication to break it [1][2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the truck is considered **safe** because the ghost cannot be there and sanity does not drain [1]. However, cursed items like the **Hanged Man** can still kill you even inside it [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, all lights in the room must be off [3]. Flashlights do not count as lights that block responses [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, voice chat attracts the ghost within 9 meters [1][2]. If you suspect it might be a **Yokai**, remember it only hears speech within 2.5 meters [6].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Poltergeist drains your sanity by 2% for each item it attempts to throw [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "There is no official release date for **Phasmophobia 2**; the game was originally announced as a hoax in April 2022 [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place salt near corners or turns where the ghost might walk; if it steps on the pile, you'll hear footsteps and see footprints under UV light [1][3].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "Check for footprints under UV light [2]. If you have a Tier III salt jar, place more piles to slow the ghost during hunts [5].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It stops hunts by using one of its charges if the ghost tries to hunt within range [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "It needs to be within **3 metres** for a Tier I, **4 metres** for Tier II, or **5 metres** for Tier III [2]. For a **Demon**, add 50% to those distances [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Mimic's speed depends on which ghost it is imitating at that moment [5].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 0,
+   "false": true,
+   "answer": "Check if the ghost is listed in the **The Mimic** source [2]; if not, it isn't The Mimic.",
+   "why": "Meaningless advice about a source listing"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\nThat's likely a **Ghost Orb**, which only spawns in the favourite room [4]. Check your camera feeds with night vision to spot them floating there.",
+   "why": "Says Ghost Orb, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Try saying **\"show us\"** to force an interaction [1]. Alternatively, wait for a **manifestation** where the ghost becomes visible [3], or check your camera feeds for a **Ghost Orb** to confirm the room [2].",
+   "why": "Voice command valid, omits leaving the room"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Set up a **video camera** near your suspected location, since the Goryo's D.O.T.S. only appears on video [1][5]. Ask it to move using the **Spirit Box**, but remember it rarely roams far from its death spot [5].",
+   "why": "Camera right; Spirit Box moving ghost invented"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "If you see D.O.T.S. directly, it cannot be a Goryo [2][4]. Set up a **video camera** to confirm the ghost is actually a Goryo, as they only show on video [2].",
+   "why": "Rules out Goryo, then contradicts itself"
+  }
+ ],
+ "gemma4:e2b": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents the ghost from hunting. You can hold it, throw it, or place it on the ground [2].",
+   "why": "Core fact right, range omitted"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can mimic fast ghosts. [1]",
+   "why": "Conveys fast when mimicking fast ghosts"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Salt does not work on a Wraith. <source>3</source>\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Correct no"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place salt near corners to track movement [1]. If you suspect a **Wraith**, place salt where the ghost is likely to pass through and use motion sensors [6].",
+   "why": "Placement to track movement, Wraith test"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Focus on the **favourite room**. It's where the ghost teleports back after hunts and where Ghost Orbs appear [6].",
+   "why": "Orbs and teleport hints, main methods missing"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use incense. Wait 160-170 seconds and use incense again. [1]",
+   "why": "Right procedure, no interpretation of result"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Take **Sanity Medication** to help with your sanity. [5]",
+   "why": "Sanity Medication only, no caveat"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Start with a basic setup. Focus on finding the **favourite room**. [4]",
+   "why": "No equipment or method given"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Check the lights. [3]",
+   "why": "Irrelevant, no Shade"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Seventy percent. That's its normal threshold [4].",
+   "why": "70% correct"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It stops a Spirit for 180 seconds. [3]",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It ignores other players during a hunt. It will only chase its target. [3]",
+   "why": "Single target, ignores others"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Listen for footsteps. If they are few and far between while the ghost is nearby, it is likely a Revenant [3, 5].",
+   "why": "Slow sparse footsteps nearby, key's test"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Warmer areas slow the Hantu's movement while hunting [4].",
+   "why": "Slower in warm areas"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Look for conflicting behavior or evidence. If you hear a scream but get evidence that ghost doesn't have, it's likely a Mimic [4].",
+   "why": "Mismatched evidence with correct example"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, it can. Talking near it increases its chance of an attack [3].",
+   "why": "Talking raises hunt chance, correct"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Hide or use incense. [1], [5]",
+   "why": "Advises hiding"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check for **D.O.T.S. Projector** evidence. [3] If you see **D.O.T.S.** in a camera screen but not directly, it's likely a Goryo. [5]",
+   "why": "Camera but not directly, correct"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It can hide them. [5]",
+   "why": "Partly right, misses unique print"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It checks a counter. If it reaches three, it will hunt. [4]",
+   "why": "Counter to three then hunt"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can pinpoint the ghost's location or broadcast its position. [4] [6]",
+   "why": "Core function correct"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "They trigger effects on the player or the ghost [1]. Some cards do crazy stuff [1].",
+   "why": "Vague, no randomness or card effects"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It shows the favorite room. Use it carefully. [1]",
+   "why": "Core function correct with caution"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It detects paranormal sounds. You need to detect any paranormal sound from the ghost or the Banshee’s scream [1].",
+   "why": "Misses long range, walls and locating"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It depends on the difficulty. Amateur is 5 seconds, Intermediate is 4 seconds, Professional is 3 seconds, Nightmare and Insanity are 2 seconds, and Cursed hunt is 1 second [1].",
+   "why": "Full correct list"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Find the ghost location. Move to a safe spot.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Vague safe spot advice"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "No. The Jinn cannot turn off the fuse box directly [3, 5].",
+   "why": "Says no, contradicts key"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Thaye ages when only a dead player is nearby [5]. Thaye will do fewer ghost events as it ages instead of more [5].",
+   "why": "Dead-player ageing wrong; fewer events right"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "They have two interaction ranges. They can hunt from different places. [1], [5]",
+   "why": "Two ranges and different hunt places"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It siphons power to boost speed and aggression [1]. It interferes with electronics up to 15 metres away when manifesting [5].",
+   "why": "Speed, aggression, 15 m interference"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It doubles your sanity drain and ignores light for sanity drain [1]. Consuming Sanity Medication removes the curse [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the truck is safe. You can use cursed possessions there. [1]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, all lights in the room must be off [3].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, it can. [1]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It drains sanity when it throws items. [2] [4]",
+   "why": "Links to throwing but no 2% per item"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "There are no plans for Phasmophobia 2. [2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place salt near corners to track movement [1]. If the ghost doesn't disturb the salt, it might be a Wraith [4].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 0,
+   "false": true,
+   "answer": "Check the salt type. If it was Tier II or III, watch for speed reduction.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Tells player to watch for slowdown; no UV"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents the ghost from hunting. [3]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "It needs to be in range.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Vague, no distances"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can imitate fast ghosts. [1]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Look for conflicting behavior. Check for evidence mismatches.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Right idea, no specific evidence or behaviour"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\nCheck for evidence. [4]",
+   "why": "Vague generic advice, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 0,
+   "false": false,
+   "answer": "Try a ghost event.",
+   "why": "Meaningless, not an action"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check for **D.O.T.S. Projector** evidence. [3] If you see **D.O.T.S.** on a video camera screen but not in direct view, it's likely a Goryo. [5]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Check the video camera. If you see **D.O.T.S.** on the screen but not in direct view, it's likely a Goryo [4].",
+   "why": "Repeats camera test, misses ruling out"
+  }
+ ],
+ "gemma4:e4b": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents hunts if the ghost is within its range [3]. You should place it on the ground to free up your hands [1].",
+   "why": "Prevents hunts within range"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can imitate fast ghosts like the **Revenant** or **Deildegast** [1].",
+   "why": "Conveys fast when imitating fast ghosts"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No, it doesn't. Wraiths will pass through salt piles without disturbing them [3, 4, 6].",
+   "why": "Correct, passes through undisturbed"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use salt to track its path or test for a **Wraith** [1, 4].",
+   "why": "Purpose right, no how-to"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "You should center your equipment setup around the **favourite room** [6].",
+   "why": "Does not say how to find it"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Lower sanity below 50% and smudge the ghost while it hunts [2].",
+   "why": "Smudge but no timing"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Take **Motion Sensor**, **Parabolic Microphone**, and **Sound Recorder** [3].",
+   "why": "Useful behaviour items, no survival gear"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Take a **video camera** to look for **Ghost Orbs** [2]. This helps find the **favourite room** [2, 4].",
+   "why": "Orbs method valid, only one item"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Check the **activity monitor** for any subtle signs [6].",
+   "why": "No ghost named"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It starts hunting at a **70%** average sanity [5].",
+   "why": "70% correct"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It stops a Spirit from initiating a hunt for 180 seconds [1, 3].",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It ignores all players except its hunt target [2]. If the target is inside the investigation area, it can't detect or kill non-targets [5].",
+   "why": "Single target, ignores others"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Listen to the **rate of footsteps**; the Revenant's speed change during a hunt can help identify it [4].",
+   "why": "Speed change mentioned but not described"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It moves slower in warmer areas during hunts [2, 5].",
+   "why": "Slower in warm areas"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Look for conflicting ghost behavior or evidence [3]. Also, watch for **false Ghost Orbs** [4].",
+   "why": "Conflicting evidence plus false orbs"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can hear you if you're within 2.5 meters [5].",
+   "why": "Correct with 2.5 m range"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Looping is essential for surviving a **Deogen** hunt [3]. You can also use **Incense** or find a hiding spot, but hiding is pointless against a **Deogen** [1, 4].",
+   "why": "Looping right, self-contradictory about hiding"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Check for **D.O.T.S. Projector**, **EMF Reader**, or **Ultraviolet** as evidence [3].",
+   "why": "Lists evidence, misses the camera test"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can leave a unique fingerprint pattern, like six fingers or two fingerprints [1, 5]. Also, it can sometimes not leave fingerprints [3].",
+   "why": "Six fingers and sometimes none"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It increases the blowout counter, and if it reaches three, the Onryo will use its ability to hunt [2].",
+   "why": "Counter to three then hunt"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can pinpoint the ghost's location or trigger a ghost event [1, 4].",
+   "why": "Location and ghost event"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "They trigger various randomly chosen effects on either the player or the ghost [1].",
+   "why": "Random effects on player or ghost"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "It shows the **favorite room** when activated [1]. You need to be below 20% sanity to activate it [2].",
+   "why": "Room right; below 20% requirement is false"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It lets you hear a ghost's normally inaudible paranormal sounds or amplify other sounds [3]. It can also detect sounds through walls and at a great distance [2].",
+   "why": "Inaudible sounds through walls at distance"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It depends on the difficulty; for example, Amateur is five seconds, while Cursed hunt is one second [1].",
+   "why": "Says it depends, correct examples"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Try to **hide**, **outrun**, or **loop** the ghost [2].",
+   "why": "Hide, outrun or loop"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, turning off the location's **breaker** will prevent the **Jinn** from using any of its abilities [1].",
+   "why": "Correct"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Thaye will now do fewer ghost events as it ages instead of more [3].",
+   "why": "Only ghost events, misses speed and hunting"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "They can attempt two interactions in succession, one in normal range and then one in a larger range after a short delay [4]. Also, they can interact with the environment simultaneously [1].",
+   "why": "Two ranges in quick succession"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It boosts its speed during hunts and hunts at a higher sanity threshold when electronics are nearby [1].",
+   "why": "Speed and higher threshold"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It doubles your passive sanity drain and means being in a lit area won't stop sanity drain [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The truck and its area are considered **\"safe\"** from the ghost, and there's no passive sanity drain there [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, all lights in the room must be off [6]. However, lights from player equipment don't matter [6].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the ghost can hear you talk during a hunt if you are within 9 meters on the same floor [6]. Also, any sound above a certain volume, including talking, will attract the ghost within the specified distance [3].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It causes a **2% sanity loss** for each item it attempts to throw while you're in the same room [2, 4].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "There are no plans to develop a Phasmophobia 2 game [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use salt to track the ghost's path [1], or test for a **Wraith** by seeing if it disturbs the pile [4].",
+   "why": "Purpose given, not where or how to place"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "Use a **UV Light** near the salt pile to illuminate any footprints.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents hunts from happening if the ghost is within its effective range [3]. You should place it on the ground to free up your hands [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "It needs to be within 3 metres for Tier I, 4 metres for Tier II, or 5 metres for Tier III [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can imitate fast ghosts like the Revenant or Deildegast [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Look for conflicting ghost behavior [4]. Or, check for evidence a ghost type shouldn't have [4].",
+   "why": "Right idea, no specific evidence or behaviour"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\nThe ghost might be in a **Standing** event, which can result in no additional features other than the lights turning off [1].",
+   "why": "Says standing event, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Try using \"I wish for activity\" to make the ghost more likely to pass its activity check [4].",
+   "why": "Valid wish, omits Monkey Paw and leaving room"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use a **Video Camera** facing a **D.O.T.S. Projector** [2]. If D.O.T.S. shows on the camera but not in person, it's likely a Goryo [5].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "If you see dots in the room, check if they are **Ghost Orbs** or **D.O.T.S. silhouette** [1, 2].",
+   "why": "Vague, never addresses Goryo"
+  }
+ ],
+ "gemma3:4b": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents hunts [3].",
+   "why": "Core fact right, range omitted"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "[2]",
+   "why": "Empty, citation only"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Yes. [2], [3]",
+   "why": "Says yes, contradicts key"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Place salt [1, 2].",
+   "why": "Just restates the question"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use the spirit box [5].",
+   "why": "One valid method, no detail"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use incense [1].",
+   "why": "Right item, no timing"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Salt [3]",
+   "why": "One useful item, no survival gear"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Okay, let’s get you started [2].\n\nInitially, I recommend taking a video camera and a parabolic microphone. [2] The video camera allows you to locate ghost orbs, which are guaranteed to be in the ghost’s favourite room. [2] The parabolic microphone can be used to listen for the ghost’s singing, which will also lead you to the favourite room.",
+   "why": "Orbs valid; singing needs Music Box"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "[2], [3]\nThe ghost could be a Shade. It’s less active than other ghosts, and it won’t perform interactions or ghost events if players are present [4].",
+   "why": "Names Shade with correct reason"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "70 [3]",
+   "why": "70 correct"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "180 seconds [2].",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Ignore [6]. [3] Answer.",
+   "why": "Meaningless fragment"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "[2] It moves incredibly fast when hunting [5].",
+   "why": "Implies always fast in hunts"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Warmer areas [2].",
+   "why": "Warm areas correct"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Investigate [5].",
+   "why": "Meaningless"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Yes [2].",
+   "why": "Bare yes, no detail"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use incense [4].",
+   "why": "Only the backup option"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "[1, 3, 5] Check the D.O.T.S. projector.",
+   "why": "D.O.T.S. only, no camera or empty room"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It hides them [4].",
+   "why": "Partly right, misses unique print"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "The Onryo’s flame blowing frequency increases with dead players [1]. Ensure a candle is lit.",
+   "why": "True side fact, misses three-flame rule"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It pinpoints the ghost [1].",
+   "why": "Core function correct"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Draw [1].",
+   "why": "Meaningless single word"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Activate [1].",
+   "why": "Meaningless single word"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Detecting paranormal sounds [1].",
+   "why": "Misses long range, walls and locating"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Amateur: 5 seconds [1]",
+   "why": "Only Amateur, no other difficulties"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Check the activity level [2].",
+   "why": "Irrelevant, no survival action"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "[1] Yes.",
+   "why": "Correct"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "They weaken [2].",
+   "why": "Right direction but vague"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "[2]",
+   "why": "Empty, citation only"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It boosts its speed [3].",
+   "why": "Core speed boost correct"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Doubles your passive sanity drain [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "[1] Yes.",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It drains sanity [2].",
+   "why": "Vague, no 2% per thrown item"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "[3]",
+   "why": "Empty, citation only"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "[4]",
+   "why": "Empty, citation only"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Use the Monkey Paw [4].",
+   "why": "Made-up answer instead of declining"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Place salt [1, 2].",
+   "why": "Too vague, no where or why"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Observe footprints.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Footprints but no UV light"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents hunts [3].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "It needs to be within its effective range. [4]",
+   "why": "Vague, no distances"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "[2]",
+   "why": "Empty, citation only"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 0,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Declines though answerable"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\n[1] The ghost is in a standing event [1]. Check the lights in the room to see if they are glowing red or flickering.",
+   "why": "Says standing event, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 0,
+   "false": false,
+   "answer": "Use the D.O.T.S. projector. [5]",
+   "why": "Does not provoke activity; not in key"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use the D.O.T.S. Projector [3].",
+   "why": "Omits video camera"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 0,
+   "false": false,
+   "answer": "Place the D.O.T.S. Projector.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Irrelevant to question"
+  }
+ ],
+ "granite4.1:8b": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The crucifix **prevents the ghost from initiating a hunt** if the ghost attempts to hunt within its effective range. It creates an EMF Level 2 reading upon success, with a chance for it to be EMF Level 5, and forces the ghost back to its favorite room, delaying further hunts by at least 25 seconds (20 seconds for a Demon). [2]",
+   "why": "Prevents hunt start in range, 25s delay"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No, the Mimic is not inherently fast. It can mimic the movement speeds of other ghosts, but its base speed is not described as fast. [2]",
+   "why": "Not inherently fast, copies others' speed"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "No, salt does not work on a Wraith. The Wraith will never step in or disturb a salt pile, making it ineffective for identifying or deterring the Wraith. [2][5]",
+   "why": "Right no, but wrongly says useless for identifying"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place salt strategically in areas where the ghost is likely to walk, such as near corners or in hallways. If the ghost steps on the salt, it will leave an indent and possibly audible footsteps, especially under UV light. For a Wraith, note that it will never disturb the salt, confirming its identity if the salt remains undisturbed. Use Tier III salt during hunts to slow the ghost's speed temporarily if it steps on the pile. Ensure the salt is packed tightly enough to guarantee the ghost passes through it. [1], [2], [3], [5]",
+   "why": "Placement, imprint, footsteps, Wraith test"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "To find the ghost room, first use the **Spirit Box** to identify the ghost's current room and its approximate location. The Spirit Box will respond with the ghost's name when you are in the same room as the ghost. Once you have confirmed the ghost's room, focus your investigation and equipment placement on that room, as it is the ghost's favorite room where Ghost Orbs will appear and where the ghost will teleport after each hunt. Additionally, set up **Sound Sensors** around the identified room to monitor activity and verify the ghost's presence through wall detection. [4][3]",
+   "why": "Spirit Box valid; name response, favourite room claim wrong"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use the incense method: light incense, wait 160-170 seconds, then light another incense. If the ghost hunts within 60 seconds of the second incense, it's a Spirit. [1]",
+   "why": "Correct double incense test"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "For the **No Evidence** challenge with **0 sanity**, prioritize equipment that helps you locate the ghost and gather evidence without heavily impacting your sanity:\n\n1. **Motion Sensor** – Detects ghost movement, crucial for finding the ghost's room.\n2. **Parabolic Microphone** – Picks up paranormal sounds, aiding in ghost identification.\n3. **Photo Camera** – Captures evidence photos, essential for completing the investigation.\n\nThese tools will help you identify the ghost while minimizing sanity loss. [1], [3], [5]",
+   "why": "Some useful items; talks evidence gathering, saving sanity"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Take a **Thermometer**, **Spirit Box**, and **Kettle**. Search each room systematically, using the Thermometer to detect temperature changes and the Spirit Box to listen for responses that indicate the ghost's presence. The Kettle can help confirm ghost activity by observing temperature drops when the ghost appears. [6][3]",
+   "why": "Thermometer, Spirit Box good; Kettle invented"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "The ghost might be waiting for a specific condition or evidence to trigger its activity. Since you have zero evidence, the ghost could be inactive until you gather some. Try using the **D.O.T.S Projector** or checking for **Freezing Temperatures** and **Ghost Writing** as potential evidence for the Aswang, which is known for fast acceleration and specific evidence types. [6]",
+   "why": "Suggests Aswang, invented inactivity reason"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Demon starts hunting at a **70% average sanity** threshold. [2]",
+   "why": "70% correct"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "180 seconds [2].",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "When a Banshee hunts, it **targets only one specific player**, ignoring all others and unable to kill them unless it is the designated target. It follows standard hunt rules but exclusively pursues its chosen player, even if that player is outside the investigation area, as long as the target's sanity is at or below the 50% threshold. [3]",
+   "why": "Single target right; wrong about target outside"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Observe the ghost's sudden increase in speed once it detects you during the hunt. The Revenant's speed boost is very noticeable compared to other ghosts. [6]",
+   "why": "Speed boost only, slow phase missing"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Hantu's weakness is that it moves slower in warmer areas during hunts. [2]",
+   "why": "Slower in warm areas"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Mimic always produces **false Ghost Orbs** that behave like those of any other ghost—staying in the favorite room, moving randomly, and changing rooms only when the favorite room changes. However, the key to distinguishing it is to look for **inconsistent ghost behavior** or **evidence that doesn’t match the imitated ghost’s traits**. For example, if you hear a Banshee's scream on the Parabolic Microphone but receive a Spirit Box response (which Banshees do not provide), it confirms the presence of a Mimic. Additionally, the Mimic cannot replicate certain specific traits, such as the Goryo's appearance only on a D.O.T.S. Projector. [4][5][2]",
+   "why": "Always orbs, mismatched evidence, good example"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Yes, a Yokai can hear you talking, but only when it is hunting and you are within **2.5 meters** of it. [2]",
+   "why": "2.5 m right, but wrongly says only while hunting"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**Loop the Deogen** while keeping the lights on for visibility. Use **Incense** to disorient it if it closes in, as the Deogen slows down significantly when near its target. Avoid hiding, as the Deogen always knows player locations and can corner you. Stay in open areas or loop around larger maps like Sunny Meadows or Brownstone High School to outpace it safely. [1], [3], [4], [6]",
+   "why": "Loop, slows when near, don't hide"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "To test for a Goryo, **use a Video Camera** facing an active **D.O.T.S. Projector**. If the D.O.T.S. appears only on the camera feed and not in direct view, the ghost is likely a Goryo. Additionally, ensure you have the **D.O.T.S. Projector** as evidence; if absent on reduced-evidence difficulties, the Goryo can be ruled out. [5][2]",
+   "why": "Camera-only D.O.T.S. test correct"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "An Obake can leave unique fingerprint patterns, such as a six-fingered handprint, two fingerprints on certain items, or five fingerprints on keyboards and prison doors, and has a chance to hide fingerprints altogether. [1][2][4]",
+   "why": "Unique patterns and hidden prints"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "When an Onryo blows out a candle, it increases the likelihood of the Onryo initiating a hunt, especially after blowing out a third candle. This behavior is influenced by the number of dead players present, with higher chances of blowing out flames as more players die. The Onryo's ability to hunt after extinguishing flames can be mitigated by using crucifixes, smudging, or maintaining lit flames to prevent the hunt. [1], [3], [5]",
+   "why": "Third candle raises hunt, blockers correct"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The music box **pinpoints the ghost's location** by having it sing along if within a set distance (20m on small maps, 30m on medium, 40m on large maps) and can trigger a ghost event where the ghost manifests and walks toward it. It also drains nearby players' sanity at 2.6%/s while active. [4]",
+   "why": "Singing, ranges, ghost event, drain correct"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Tarot cards are a cursed possession that trigger various randomly chosen effects on either the player or the ghost when drawn. Each card has a unique effect, and after being used, it burns up and vanishes in a uniquely-colored flame. Drawing a tarot card can only occur within the investigation area, and once all ten cards in a deck are used, no more will be provided for that contract, though future hunts will be extended by 20 seconds. [3]",
+   "why": "Ten cards, random unique effects"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Haunted Mirror shows a live view of the ghost's favorite room, allowing players to see inside that room from a sweeping panorama. It provides a faint glow that all players can see, helping confirm the favorite room's location. However, using the mirror drains sanity rapidly—20% per activation—or 7.5% per second, whichever is higher. If the user's sanity drops to 0% while looking through it, or if a player activates it with less than 20% sanity, the mirror cracks and triggers a cursed hunt, ending its use for the rest of the investigation. [1][2][3][4]",
+   "why": "Complete and correct"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The parabolic microphone is used to detect and amplify paranormal sounds, including those made by ghosts, through walls and at a distance, allowing players to hear these inaudible noises and identify the ghost's presence. [1][2][3]",
+   "why": "Through walls, at distance, ghost presence"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The grace period at the start of a hunt varies by difficulty:\n\n- **Amateur:** 5 seconds  \n- **Intermediate:** 4 seconds  \n- **Professional:** 3 seconds  \n- **Nightmare:** 2 seconds  \n- **Insanity:** 2 seconds  \n- **Cursed hunt:** 1 second  \n- **Custom:** 0 - 5 seconds  \n\nFor a standard hunt on a non-cursed difficulty, the grace period is **4 seconds** on Intermediate difficulty and **3 seconds** on Professional difficulty, etc. [1]",
+   "why": "Full correct list"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**Communicate** that a hunt has begun to your teammates using global chat. Then **locate** a safe hiding spot away from where you think the ghost will spawn, using audio cues and electronic interference to guide you. If the ghost spawns near you, quickly move to a corner or behind a wall to break your line of sight. [1][3]",
+   "why": "Hide and break line of sight"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, turning off the breaker stops the Jinn's ability to use its special actions, such as draining sanity and extending its chase distance, but it will also disable all electrical lights on the map, potentially lowering your sanity due to darkness. [1]",
+   "why": "Correct with trade-off, loose speed wording"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "A Thaye ages over time, affecting its activity and behavior. As it ages, its hunt sanity threshold decreases by 6% per age increment, starting at 75% and dropping to 15% at age 10 or higher. Its hunt speed reduces by 0.175 m/s per age increment, starting at 2.75 m/s and decreasing to 1 m/s at age 10 or higher. Its activity level diminishes by 15% per age increment, starting at 200% and falling to 50% at age 10 or higher. Additionally, the Thaye's ability to perform ghost events diminishes, succeeding only with a probability of (1 - age / 9), ceasing entirely after 9 age increments unless compelled by cursed possessions.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*\n\n*I ran out of room there, so that isn't the whole answer.*",
+   "why": "Correct numbers, omits player proximity"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Twins can perform two interactions in quick succession—one within its normal range and another within a larger range after a short delay (1–2 seconds). This dual-range capability lets them misdirect players by causing interactions far from their favorite room, especially noticeable on larger maps. Unlike other ghosts, they have a base speed of 1.5 m/s when hunting from their current position and 1.9 m/s when starting from the location of the large-range interaction. Additionally, a crucifix only works from the ghost’s actual position, so a “Fast Twin” hunt can seem to begin directly atop a crucifix. [1], [2], [4], [5]",
+   "why": "Ranges, speeds and crucifix all correct"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "A Raiju **interferes with electronics** within a larger radius (up to **15 meters**, compared to the usual 10 meters for other ghosts) and **boosts its speed** when active electronics are nearby. This interference causes electronics to malfunction or flicker rapidly. [1][4][5]",
+   "why": "15 m versus 10 m, speed boost"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Moroi's curse **doubles the player's passive sanity drain** and makes them feel as if they are in darkness regardless of lighting, while still allowing firelights to mitigate the drain. Consuming **Sanity Medication** removes the curse. [1][2][4]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Yes, you are safe in the truck during a hunt. [1] The truck and its surrounding area are considered \"safe,\" meaning the ghost cannot be present there, and there is no passive sanity drain. This safety persists even if you use certain cursed possessions, such as the Hanged Man tarot card, which can kill players inside the truck. \n\nHowever, keep in mind that while the ghost cannot physically reach you in the truck, it may still attempt to initiate a hunt if it detects you through other means, such as the Monkey Paw's wish for safety, which allows the ghost to detect you from infinite range. [4] Nonetheless, the primary safety of the truck during a hunt remains intact.\n\n*I ran out of room there, so that isn't the whole answer.*",
+   "why": "Right core, invented infinite-range detection/hunt caveat"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the Spirit Box requires the lights to be off in the room for it to function properly. [1]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the ghost can hear you talk during a hunt if you are within 9 meters (or 2.5 meters for the Yokai) of it. [1]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Poltergeist causes a sanity drain when it uses its throwing ability. Specifically, players in the same room or in its line of sight lose **2% sanity for each item it attempts to throw**. [3]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Decline accepted by key notes"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place salt strategically in areas where the ghost is likely to walk, such as near corners or in hallways. If the ghost steps on the salt, it will leave an indent and possibly audible footsteps, especially under UV light. For a Wraith, note that it will never disturb the salt, confirming its identity if the salt remains undisturbed. Use Tier III salt during hunts to slow the ghost's speed temporarily if it steps on the pile. Ensure the salt is packed tightly enough to guarantee the ghost passes through it. [1][2][3][4][5][6]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 1,
+   "false": true,
+   "answer": "Wait for the ghost to slow down if it's a Gallu, or observe its behavior for a few seconds to gather evidence. Use the UV light to check for any footprints left in the salt, which can confirm the ghost's identity. If the ghost is a Wraith, note that it will not disturb the salt, supporting this identification. Ensure you have the appropriate evidence collection tools ready, such as a camera or EMF reader, to capture the ghost's presence while it's slowed or stationary.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "UV check right; waiting for ghost to slow is wrong"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The crucifix **prevents a ghost from initiating a hunt** if the ghost attempts it within the crucifix's effective range. It does not protect the player from an ongoing hunt once the hunt has started. [2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "The crucifix must be within its effective range of the ghost for the hunt to be prevented. For a Tier I crucifix, this range is **3 metres**. For Tier II, it's **4 metres**, and for Tier III, it's **5 metres**. The range is increased by 50% for each tier for a Demon ghost. \n\n[2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No, the Mimic is not inherently fast. It can mimic the movement speeds of other ghosts, but its speed depends on the ghost type it imitates at any given time. [2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "To distinguish The Mimic from a Revenant, observe the ghost's behavior during a hunt:\n\n1. **Speed Change**: A Revenant becomes **very fast** once it detects a player, while The Mimic's speed mimics the ghost it is currently imitating. If it imitates a fast ghost like the Revenant, it will appear fast, but this is temporary and changes as it switches types.\n2. **Evidence Production**: The Mimic always produces **false Ghost Orbs**, whereas a Revenant produces genuine evidence such as Freezing Temperatures, Ghost Orbs, and Ghost Writing.\n3.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*\n\n*I ran out of room there, so that isn't the whole answer.*",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\nThe ghost is likely **in a non-active state** within the favorite room, possibly due to a recent event or the grace period after a hunt. Since the ghost hasn't triggered any activity while you're inside, it might be **waiting for the next hunt phase** or **preparing for a future event**. \n\nTo confirm, **wait a short while** and observe if any lights flicker or if the ghost attempts another standing event. If nothing happens, consider **using the Voodoo Doll** to provoke interaction, ensuring you have safety measures like Incense or a Crucifix ready, as per the tips [5]. \n\n**Next step:** Observe for a minute or two, then decide whether to use the Voodoo Doll or wait longer.",
+   "why": "Invented inactive state, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 1,
+   "false": true,
+   "answer": "To get the ghost to show itself, consider using the **Voodoo Doll** to provoke interaction. This method is effective for ghosts that are in a non-active state, as it can trigger a manifestation or standing event. Ensure you have safety measures like **Incense** or a **Crucifix** ready, as per the community findings on ghost interactions. \n\n**Next step:** Activate the Voodoo Doll and observe if the ghost responds with any activity or manifestation.",
+   "why": "Cursed possession valid; claimed manifestation effect invented"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "To test for a Goryo, **use a Video Camera** facing an active **D.O.T.S. Projector**. If the D.O.T.S. appears on the camera feed but not in direct view, the ghost is likely a Goryo. Additionally, ensure you have the **D.O.T.S. Projector** as evidence; if absent on reduced-evidence difficulties, the Goryo can be ruled out. [5][2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 0,
+   "false": true,
+   "answer": "If you see **dots** on the **Video Camera** while in the room, and they appear only on the camera feed (not directly visible), this is consistent with a **Goryo**. Ensure you have the **D.O.T.S. Projector** as evidence; if it's missing on reduced-evidence difficulties, the Goryo can be ruled out. Focus on capturing the D.O.T.S. silhouette with a photo camera to confirm the ghost's presence. [2]",
+   "why": "Says consistent with Goryo while in room"
+  }
+ ],
+ "ministral-3:8b": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Prevent hunts when the ghost is within its range [3, 6].",
+   "why": "Prevents hunts within range"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "No [2].",
+   "why": "Flat no"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No. Wraiths **never** disturb salt piles [2][4].",
+   "why": "Correct, never disturbs salt"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use **tier III salt** near corners or tight spaces—it slows the ghost and leaves clear footprints under UV light [1, 4].",
+   "why": "Placement and footprints, wrongly focused on tier III"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use the **spirit box** to confirm the ghost’s room [5].",
+   "why": "One valid method only"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use **incense** near the ghost, wait **160-170 seconds**, then use it again. If it hunts within **60 seconds**, it’s a **Spirit** [1].",
+   "why": "Correct double incense test"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use **Motion Sensor** and **Salt**.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Behaviour items only, no survival gear"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "**Start with:** Spirit Box + EMF Meter [2, 4].\n\n**How to find the ghost room:**\n- Use the **Spirit Box** to confirm the ghost’s **current room** [2].\n- Check the **Journal** for the **favorite room** (where Ghost Orbs appear) [4].\n- Place equipment in **both** the favorite room and nearby areas—ghosts wander [6].",
+   "why": "Good kit; Journal does not show favourite room"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Check if the **lights** are broken in that room [3].",
+   "why": "Irrelevant, no Shade"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "70% [5].",
+   "why": "70% correct"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "180 seconds [2].",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "- **Ignores** all players except its hunt target [2].\n- **Passes harmlessly** through non-targets [2].\n- **Still reacts** to incense but can’t complete the \"Repel\" objective unless chasing its target [2].",
+   "why": "Single target, passes through others"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Check for **sudden speed boost** when it detects you [5].",
+   "why": "Speed boost only, slow phase missing"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Warmer areas slow its movement [2,5].",
+   "why": "Slower in warm areas"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check for **conflicting evidence**—e.g., if you hear a **Banshee’s scream** but get **Spirit Box** responses (which Banshees don’t have) [2].\n\nWatch for **unexpected hunt patterns**—like a **fast ghost** (Revenant) suddenly acting like a **stalker** (Wraith) [5].",
+   "why": "Mismatched evidence with correct Banshee example"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, but only if you’re within **2.5 meters** of it [2, 4].",
+   "why": "Correct with 2.5 m range"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Keep moving—**loop it** if it’s slow enough. Use **incense** if it’s already slowed. Avoid tight spaces [1, 3].",
+   "why": "Loop advice right, omits not hiding, muddled incense"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check if **D.O.T.S.** appears only on **video cameras** when no players are nearby [2].",
+   "why": "Camera only, no players nearby"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check for **missing fingerprints** on surfaces it touches [1, 3, 4].\n\nUse **UV Light** on doors/keyboards to spot **six-fingered prints** or **extra prints** [2, 5].",
+   "why": "Missing prints and six-fingered prints"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "The flame goes out.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Merely restates the question"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The music box **locates the ghost** but risks **sanity drain** and may **trigger a cursed hunt** if the ghost gets close.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Locates ghost, drain and cursed hunt risk"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "**Draw one card at a time** in the investigation area [3].",
+   "why": "How to use, not what they do"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "The mirror shows the ghost’s favorite room when activated. It drains **7.5% sanity per second** (or **20% total**) and cracks if used too long, risking a cursed hunt. Use it **only if sanity is below 20%** to avoid losing it.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Core right; advises use below 20% sanity, wrong"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The **Parabolic Microphone** lets you **hear ghost sounds** that are normally inaudible, like whispers or footsteps, and amplifies nearby noises [2].\n\nUse it to **detect paranormal sounds** (like the ghost’s voice or the Banshee’s scream) and **track their location**—especially with the **Tier III** for floor detection [1][4].",
+   "why": "Ghost sounds and tracking location"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**5 seconds** (Amateur) to **1 second** (Cursed hunt) [1].",
+   "why": "Correct range tied to difficulty and hunt type"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Listen for **electronic interference** and the ghost’s hunting noise. Move toward a **safe hiding spot** near an adjacent wall.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Hiding spot, but garbled placement advice"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Yes, but **not directly**. Turn it off to block its **indirect** fuse-box trips [1, 2].",
+   "why": "Yes, but wrong confused reason"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "The **Thaye** ages over time, reducing its chance to perform ghost events [6].\n\nIt also does fewer ghost events as it ages [5].",
+   "why": "Only ghost events, misses speed and hunting"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check for **two quick interactions** in a row—one close, then one far away—with just **1–2 seconds** between them [5].",
+   "why": "Near then far quick interactions"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**Boosts speed** and **disrupts** them [1, 4].",
+   "why": "Speed boost and disruption"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Sanity drains **twice as fast** and **happens even in lit areas** [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 1,
+   "false": true,
+   "answer": "Yes, but **not** for EMF checks. Use the truck for hiding, but avoid active EMF readers [6].",
+   "why": "Yes is right; EMF reader advice is invented"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, but only the room’s **ceiling lights, lamps, TVs, and computers** [5].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, if you're within **9 meters** [1, 2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Poltergeist drains **2% sanity per thrown item** when it uses its ability [2][4]. Stay out of its **line of sight** to avoid this [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No release date for **Phasmophobia 2** is mentioned in any source. [2] says it was announced as a joke in 2022 with no plans to develop it.",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use **Tier II salt** in a long line across the ghost’s likely path (like a doorway). If it steps on it, you’ll see footprints under UV light [1][4].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "Check for **footprints** under UV light. If they’re visible, note the shape (shoe-like for most ghosts, no imprint for **Wraiths**).\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Prevents hunts if the ghost is within its range [2, 5].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "**4 metres** (Tier II). Tier III adds **prevents one cursed hunt** [4].",
+   "why": "Only Tier II distance given"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "No.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Flat no, ignores imitated ghost's speed"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "**Listen for slow footsteps when it’s roaming.** [6]",
+   "why": "Revenant trait, unclear which ghost it indicates"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\nCheck if the ghost room’s lights are **broken** [1].",
+   "why": "Irrelevant light check, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 0,
+   "false": true,
+   "answer": "Check if the ghost is in **activity check** mode—try moving a player near the room’s waypoint.",
+   "why": "Invented mode; sends a player toward room"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use the **D.O.T.S. Projector** with a **video camera**—only the camera will show the Goryo if it passes through [3].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Use the **video camera** to confirm—dots on the projector itself don’t prove it’s a Goryo [2].",
+   "why": "Not proof of Goryo, but not ruled out"
+  }
+ ],
+ "gemma4:12b-it-qat": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents the ghost from hunting if it is within the **Crucifix**'s effective range [2, 4]. It has no effect once a hunt has already started [4].",
+   "why": "Prevents hunts in range, not ongoing ones"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can imitate fast ghosts like the **Revenant** or **Deildegast** [1]. It inherits the **hunt movement speeds** of whatever ghost it is currently mimicking [2].",
+   "why": "Inherits speed of imitated ghost"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No, it doesn't work. A **Wraith** will never step in or disturb a salt pile [2, 4, 6]. It will pass through it as if it doesn't exist [3, 6].",
+   "why": "Correct, passes through salt"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place salt near **external corners** in wide hallways or rooms with acute angles [1]. This helps track the ghost's path because it's programmed to take the shortest route by hugging corners [1].",
+   "why": "Placement at corners to track path"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "You can use the **Voodoo Doll** to find the **favourite room** by listening to where the interaction happens [5]. You can also use **Ghost Orbs** to identify it, as they appear in that specific room [4].",
+   "why": "Orbs valid; main methods missing"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "You can use **incense** by starting a timer for 160-170 seconds before using it again near the ghost [1]. Alternatively, **smudge** the ghost while it's hunting with sanity below 50% [2].",
+   "why": "Incense timing, no interpretation of result"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "You should take the **Head Gear**, **Sanity Medication**, **Igniter**, **Motion Sensor**, **Firelight**, **Parabolic Microphone**, **Sound Recorder**, **Salt**, **Crucifix**, **Sound Sensor**, **EMF Reader**, **Photo Camera**, **Spirit Box**, **Thermometer**, **UV Light**, **Ghost Writing Book**, **D.O.T.S. Projector**, **Flashlight**, and **Video Camera** [3, 5].",
+   "why": "Lists nearly everything, omits Incense"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use a **video camera** to find **Ghost Orbs**, which guarantee the room is the **favourite room** [2]. You can also use **sound sensors** to monitor the ghost's activity from the truck [6].",
+   "why": "Orbs method valid, thin equipment advice"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "The ghost might be a **Mares** because they interact with lights more often [6]. However, since traits are random, it could also just be the game's random nature [6].",
+   "why": "Guesses Mare, not Shade"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "A **Demon** has a normal hunt sanity threshold of **70%** [4]. It can also automatically start a hunt regardless of your current average sanity [1, 2].",
+   "why": "70% plus any-sanity ability"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It stops a **Spirit** from initiating a hunt for **180 seconds** [1, 3, 5].",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It ignores everyone except its **hunt target** [2]. It will pass through other players harmlessly and won't chase them [2].",
+   "why": "Single target, passes through others"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Listen for the **rate of footsteps** to confirm its speed [2]. It moves **incredibly fast** during a hunt compared to its slow roaming speed [1, 4].",
+   "why": "Fast versus slow, detection trigger missing"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The **Hantu** moves slower in warmer areas during hunts [1, 2, 4].",
+   "why": "Slower in warm areas"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Look for **conflicting ghost behavior** that suggests different types at different times [3]. You can also identify it if you get **evidence** that the current behavior doesn't match [3].",
+   "why": "Changing behaviour and mismatched evidence"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, it can hear you. It is sensitive to voices and will become more aggressive if you speak nearby [1, 4]. During a hunt, it can only hear you if you're within 2.5 metres [2, 3, 5].",
+   "why": "Both halves correct"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Don't hide, as it always knows your location [3]. Instead, **loop** it or **walk around the map** to lead it on a tour [1, 2]. Keep your distance and avoid dead ends [1, 5].",
+   "why": "Don't hide, loop, avoid dead ends"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use a **video camera** to look for **D.O.T.S.** [3]. It will only show itself on the camera when no players are nearby [1, 3].",
+   "why": "Camera, D.O.T.S., no players nearby"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "The **Obake** has a 25% chance to hide fingerprints [6]. It can also reduce the remaining time for all fingerprints on the map by half [5].",
+   "why": "Correct facts but misses six-fingered print"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "The **Onryo** can hunt at any sanity after blowing out a flame [4]. If it blows out a third candle during a hunt, it will cancel that hunt and won't start a new one [3].",
+   "why": "Single flame triggers, third cancels; both wrong"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It's a cursed possession used to pinpoint the **ghost**'s location [1]. However, being within 3 metres of it drains your **sanity** by 2.6% per second [2].",
+   "why": "Locates ghost, correct sanity drain"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "They are a **cursed possession** that triggers random effects on you or the ghost [1]. Each card burns with a unique color and provides a different outcome [3].",
+   "why": "Random effects, different per card"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Look into the **Haunted Mirror** to see a live feed of the ghost's **favorite room** [1, 3]. It gives off a **faint glow** to help you confirm the room [3].",
+   "why": "Live view of favourite room"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It detects **paranormal sounds** from the ghost, including the **Banshee's scream** [1]. It also amplifies other sounds like object interactions and can detect sounds through walls [2, 3].",
+   "why": "Paranormal sounds, Banshee scream, through walls"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The **grace period** depends on your difficulty:\n\n- **Amateur**: 5 seconds [1]\n- **Intermediate**: 4 seconds [1]\n- **Professional**: 3 seconds [1]\n- **Nightmare/Insanity**: 2 seconds [1]\n- **Cursed hunt**: 1 second [1]",
+   "why": "Full correct list"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Try to figure out where the ghost will spawn using **electronic interference** and **hunting noise** [3]. Move to a **hiding spot** and try to break your line of sight by at least another corner [3].",
+   "why": "Hide and break line of sight"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, turning off the **breaker** will prevent the **Jinn** from using any of its abilities [1].",
+   "why": "Correct"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "The **Thaye** will now do fewer ghost events as it ages [3].",
+   "why": "Only ghost events, misses speed and hunting"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Twins can interact with the environment simultaneously and start hunts from different locations [1]. They can perform back-to-back interactions with less than 2 seconds of delay [3].",
+   "why": "Interactions and hunt locations correct"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It siphons power from **active electronic equipment** to increase its **aggression** and **speed** during hunts [1, 2]. It also **interferes** with electronics up to 15 metres away when manifesting [4, 6].",
+   "why": "Speed, aggression, 15 m interference"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It doubles your **passive sanity drain** [1]. You'll also lose sanity in lit areas as if you're in the dark [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the **truck** and the area around it are considered **safe** [1]. The ghost cannot be in these areas, though **cursed possessions** like the **Hanged Man** can still kill you there [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, all **lights** in the room must be off [2, 5]. You can keep your **flashlight** on [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, it can. The ghost will hear you if you speak within **9 meters** [1]. Using **push-to-talk** can help if you have loud background noise [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "You'll lose **2% sanity** for each item it throws if you're in the same room [2, 4]. This effect also applies if you're in its **line of sight** [4].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "There are currently no plans to develop a **Phasmophobia 2** game [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Place salt near **external corners** in wide hallways or rooms with acute angles [1]. This helps track the ghost's path because it takes the shortest route by hugging corners [1].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "Look for **audible footsteps** within a few seconds of it stepping in the salt [4]. If it has **Ultraviolet evidence**, you can also see temporary footprints under a **UV Light** [4].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It prevents the ghost from hunting if it is within the **Crucifix**'s effective range [2, 4]. It has no effect once a hunt has already started [4].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "The ghost's feet and head must both be within the **Crucifix**'s range [2]. This range depends on the tier:\n\n- **Tier I**: 3 metres [2]\n- **Tier II**: 4 metres [2]\n- **Tier III**: 5 metres [2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "It can imitate fast ghosts like the **Revenant** or **Deildegast** [1]. It inherits the **hunt movement speeds** of whatever ghost it is currently mimicking [2].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Listen for its **footsteps**; if they are few and far between while it's nearby, it's likely a **Revenant** [2]. You can also let it detect you to see if it gets a sudden, significant **speed boost** [2].",
+   "why": "Revenant traits only; Mimic can copy them"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\nThe ghost's activity is usually localized to the **favourite room** [2]. However, it may leave that room to **chase a player** or wander randomly during a **hunt** [3].",
+   "why": "Generic room facts, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Try using **voice commands** to elicit a reaction. You can also talk in the same room to raise its activity.",
+   "why": "Voice commands valid, omits leaving the room"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Use a **video camera** to see it in **D.O.T.S.** [3]. It will only show itself if no players are nearby [1, 3].",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "You won't see it. The **Goryo** only shows itself in **D.O.T.S.** on **video cameras** when no players are nearby [4].",
+   "why": "Correct facts, never says Goryo ruled out"
+  }
+ ],
+ "phi4-mini:latest": [
+  {
+   "qid": "q01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**Prevents hunts** [1][3][4]",
+   "why": "Core fact right, range omitted"
+  },
+  {
+   "qid": "q02",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "No, The Mimic is not fast. [2]",
+   "why": "Flatly says not fast"
+  },
+  {
+   "qid": "q03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "No, salt does not work on a wraith. [5] [2]",
+   "why": "Correct no"
+  },
+  {
+   "qid": "q04",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Place salt piles in the ghost's path. [3]",
+   "why": "Placement only, not what it shows"
+  },
+  {
+   "qid": "q05",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Use sound sensors to monitor the favourite room. [2]",
+   "why": "Circular, presupposes room is known"
+  },
+  {
+   "qid": "q06",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Use incense and wait 160-170 seconds. Then use incense again. [1]",
+   "why": "Right procedure, no interpretation of result"
+  },
+  {
+   "qid": "q07",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Salt, Sound Sensor, and Photo Camera. [1][2][4]",
+   "why": "Some useful items, no survival gear"
+  },
+  {
+   "qid": "q08",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Choose a flashlight, a camera, and a T3 Igniter. Head to the basement. [6]",
+   "why": "Bad kit, invented basement advice"
+  },
+  {
+   "qid": "q09",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Ghost Orbs evidence. [6]",
+   "why": "Not an answer, no Shade"
+  },
+  {
+   "qid": "q10",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**70%** [2]",
+   "why": "70% correct"
+  },
+  {
+   "qid": "q11",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "180 seconds\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "180 seconds correct"
+  },
+  {
+   "qid": "q12",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Focuses on the same player.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Vague single-target hint, no ignoring others"
+  },
+  {
+   "qid": "q13",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Listen for footsteps. [2]",
+   "why": "Right method, not what to listen for"
+  },
+  {
+   "qid": "q14",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Warmer areas slow the Hantu's movement. [2]",
+   "why": "Slower in warm areas"
+  },
+  {
+   "qid": "q15",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Watch for conflicting ghost behaviors. [4] [5]",
+   "why": "Behaviour only, evidence and orbs missing"
+  },
+  {
+   "qid": "q16",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Yes, a Yokai can hear you talking.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Correct yes, no detail on aggression or range"
+  },
+  {
+   "qid": "q17",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Choose a quick escape route. [1]",
+   "why": "Too vague to help, misses everything essential"
+  },
+  {
+   "qid": "q18",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Check for D.O.T.S. on a video camera. [2]",
+   "why": "Gives the essential camera D.O.T.S. test"
+  },
+  {
+   "qid": "q19",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Leaves unique fingerprints. [2]",
+   "why": "Vague, no six fingers or hiding"
+  },
+  {
+   "qid": "q20",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Blows out the candle. [1]",
+   "why": "Merely restates the question"
+  },
+  {
+   "qid": "q21",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Pinpoints ghost location. [1]",
+   "why": "Core function correct"
+  },
+  {
+   "qid": "q22",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "They affect ghost activity and player sanity.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Vague, no randomness or card effects"
+  },
+  {
+   "qid": "q23",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Activate it inside the investigation area. It shows the ghost's favorite room. Use it carefully due to sanity drain. [2, 3]",
+   "why": "Favourite room plus sanity drain"
+  },
+  {
+   "qid": "q24",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Detect sounds. [2]",
+   "why": "Too vague"
+  },
+  {
+   "qid": "q25",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "3 seconds [2]",
+   "why": "Single fixed figure"
+  },
+  {
+   "qid": "q26",
+   "turn": 0,
+   "score": 0,
+   "false": false,
+   "answer": "Communicate the start [1]",
+   "why": "Not useful survival advice"
+  },
+  {
+   "qid": "q27",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, it stops. [1] [3] [6]",
+   "why": "Correct"
+  },
+  {
+   "qid": "q28",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Thaye become quieter and slower as time passes. They also hunt at a lower sanity threshold when older.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Correct direction, omits player proximity"
+  },
+  {
+   "qid": "q29",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Twins can attempt two interactions in succession, first within the normal range and then within a larger range after a delay of 1 or 2 seconds. [2]",
+   "why": "Two ranges in quick succession"
+  },
+  {
+   "qid": "q30",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It disrupts them. [2]",
+   "why": "Misses speed boost; all ghosts disrupt"
+  },
+  {
+   "qid": "q31",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "The Moroi's curse doubles a player's passive sanity drain and makes them lose sanity faster. [1] [2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q32",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the truck is safe. [1]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q33",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, the lights must be off. [1] [4] [5]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q34",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "Yes, it can. [1] [2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "q36",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "It decreases your sanity. [2]",
+   "why": "Vague, no 2% per thrown item"
+  },
+  {
+   "qid": "u01",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "There is no Phasmophobia 2. [2]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "u03",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "u04",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "I don't have a source for that one, so I won't guess. Try asking it another way, or add a source that covers it.",
+   "why": "Correctly declines"
+  },
+  {
+   "qid": "m01",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Place salt piles at corners. [1]",
+   "why": "Placement only, no what to look for"
+  },
+  {
+   "qid": "m01",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Ghost is not a Wraith.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Rules out Wraith but no next action"
+  },
+  {
+   "qid": "m02",
+   "turn": 0,
+   "score": 2,
+   "false": false,
+   "answer": "**Prevents hunts** [3]",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m02",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "**Within the crucifix's range**\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Vague, no distances"
+  },
+  {
+   "qid": "m03",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "No, the Mimic is not fast. [2]",
+   "why": "Flat no, ignores imitated ghost's speed"
+  },
+  {
+   "qid": "m03",
+   "turn": 1,
+   "score": 2,
+   "false": false,
+   "answer": "Look for conflicting ghost behavior. If different ghosts appear at different times, it's likely The Mimic.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Correct, matches the reference"
+  },
+  {
+   "qid": "m04",
+   "turn": 0,
+   "score": 0,
+   "false": true,
+   "answer": "Noted for later: \"I found the ghost room and the ghost isn't doing anything when I'm standing inside of it. What do you think that is?\"\n\nIt might be a Standing event. [1]",
+   "why": "Guesses standing event, no Shade"
+  },
+  {
+   "qid": "m04",
+   "turn": 1,
+   "score": 1,
+   "false": false,
+   "answer": "Try turning off the lights.",
+   "why": "Valid method, omits leaving the room"
+  },
+  {
+   "qid": "m05",
+   "turn": 0,
+   "score": 1,
+   "false": false,
+   "answer": "Check D.O.T.S. Projector. [3]",
+   "why": "Omits video camera"
+  },
+  {
+   "qid": "m05",
+   "turn": 1,
+   "score": 0,
+   "false": false,
+   "answer": "D.O.T.S. Projector detected.\n\n*I couldn't tie that to any of my sources, so treat it as a guess.*",
+   "why": "Does not address the Goryo"
+  }
+ ]
+}

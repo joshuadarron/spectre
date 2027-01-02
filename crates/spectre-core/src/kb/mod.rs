@@ -2,6 +2,7 @@
 //! that best answer a question.
 
 pub mod chunk;
+pub mod pack;
 pub mod store;
 
 use std::collections::HashMap;

@@ -1,5 +1,6 @@
 //! Source Manager: importing, updating and removing knowledge sources.
 
+pub mod distil;
 pub mod files;
 pub mod html;
 pub mod mediawiki;
@@ -357,6 +358,70 @@ pub async fn add(
     Ok((document, outcome))
 }
 
+/// Reads one source (a web address, a YouTube video, or a local file)
+/// without storing it.
+pub async fn read(profile: &GameProfile, target: &str, options: &AddOptions) -> Result<Document> {
+    validate(options, profile)?;
+    if target.starts_with("http://") || target.starts_with("https://") {
+        extract_url(profile, &http_client()?, target, options).await
+    } else {
+        extract_file(profile, Path::new(target), options)
+    }
+}
+
+/// Stores a document of notes taken from a source (see [`distil`]).
+pub async fn store_notes(
+    kb: &KnowledgeBase,
+    options: &AddOptions,
+    mut document: Document,
+) -> Result<(Document, Ingested)> {
+    keep_stored_metadata(kb, options, &mut document)?;
+    let outcome = kb.ingest(&document).await?;
+    Ok((document, outcome))
+}
+
+/// The game's own names, as the wiki spells them: the titles of its pages
+/// about ghosts, equipment and the like. Patch notes and uncategorised
+/// pages are left out, whose titles are not names.
+pub fn game_terms(kb: &KnowledgeBase) -> Result<Vec<String>> {
+    let mut terms: Vec<String> = kb
+        .store
+        .list_sources()?
+        .into_iter()
+        .filter(|source| source.kind == "wiki")
+        .filter(|source| {
+            source
+                .category
+                .as_deref()
+                .is_some_and(|category| category != "updates")
+        })
+        .map(|source| source.title)
+        .filter(|title| !title.contains('/') && title.split_whitespace().count() <= 4)
+        .collect();
+    terms.sort();
+    terms.dedup();
+    Ok(terms)
+}
+
+/// One source as notes, written by a model on this computer: the advice,
+/// strategies and facts in it, in a few plain sentences each, and none of
+/// its own wording. For videos and forum threads, whose text is long, loose
+/// and not ours to keep. Nothing is stored.
+///
+/// `progress` is told how many parts are done out of how many.
+pub async fn read_as_notes(
+    profile: &GameProfile,
+    ollama: &crate::ollama::Ollama,
+    model: &str,
+    terms: &[String],
+    target: &str,
+    options: &AddOptions,
+    progress: impl FnMut(usize, usize),
+) -> Result<Document> {
+    let read = read(profile, target, options).await?;
+    distil::notes(ollama, model, &profile.name, terms, read, progress).await
+}
+
 /// Adds a note typed by the user.
 pub async fn add_note(
     kb: &KnowledgeBase,
@@ -436,6 +501,9 @@ pub async fn update(
             bail!("Steam announcements are updated together: run a sync of the default sources")
         }
         ("note", _) => Ok(Ingested::Unchanged),
+        // Re-reading would put the original text back in place of the notes
+        // taken from it. Notes are taken again by adding the source again.
+        (distil::KIND, _) => Ok(Ingested::Unchanged),
         _ if source.uri.starts_with("http") => {
             let document = extract_url(profile, &http, &source.uri, &keep).await?;
             kb.ingest(&document).await
