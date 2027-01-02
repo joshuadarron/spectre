@@ -13,7 +13,6 @@ use anyhow::Result;
 use super::vet::{self, Verdict, Vetting};
 use crate::kb::{Document, Section};
 use crate::names::Names;
-use crate::ollama::{ChatMessage, Ollama};
 
 /// The kind a source is stored under once it has been turned into notes.
 pub const KIND: &str = "notes";
@@ -41,8 +40,6 @@ pub const PROMPT_VERSION: &str = "notes-2";
 /// in one part. Pass this to [`notes_with`] to give another model the same
 /// parts.
 pub const PART_CHARS: usize = 6000;
-/// Tokens the model may write for one part.
-const NOTES_TOKENS: u32 = 900;
 const SHORTEST_NOTE: usize = 25;
 const LONGEST_NOTE: usize = 400;
 
@@ -323,38 +320,6 @@ fn filed(notes: Vec<(&'static str, String)>) -> Vec<Section> {
             })
         })
         .collect()
-}
-
-/// The document with its text replaced by notes taken from it, written by a
-/// model on this computer. Only notes that pass the checks in [`vet`] are in
-/// it, and it has no sections when the source holds nothing to note.
-///
-/// This is for looking at what a local model writes, not for storing: the
-/// names are the wiki's titles without the game profile's short forms, and
-/// the held notes are not given back. Use [`notes_with`] for both.
-pub async fn notes(
-    ollama: &Ollama,
-    model: &str,
-    game: &str,
-    terms: &[String],
-    document: Document,
-    progress: impl FnMut(usize, usize),
-) -> Result<Document> {
-    let names = Names::build(terms, &[]);
-    let taken = notes_with(
-        game,
-        terms,
-        &names,
-        document,
-        PART_CHARS,
-        |system, user| async move {
-            let messages = [ChatMessage::system(system), ChatMessage::user(user)];
-            Ok(ollama.write(model, &messages, NOTES_TOKENS).await?.text)
-        },
-        progress,
-    )
-    .await?;
-    Ok(taken.document)
 }
 
 /// Notes taken from a document by any writer: `write` is given the

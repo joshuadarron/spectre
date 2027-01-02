@@ -236,11 +236,13 @@ address.
   then checks every one. Checks in code come first (a known topic, no copied
   wording, no game name the wiki does not have, nothing written as an
   instruction). Each note that passes is then set against the wiki pages of
-  the names it mentions. Only a note the wiki backs up, or advice the wiki
-  says nothing on, is stored. A note the wiki contradicts, one whose pages
+  the names it mentions and the closest other passages from the wiki and the
+  developer's patch notes. Only a note those passages back up, or advice
+  they say nothing on, is stored. A note they contradict, one whose pages
   could not be read, and one the check gave no answer on are all held.
 - **`--claude` sends the source's title and text to Anthropic, and the wiki
-  passages each note is checked against. It sends nothing about the player:**
+  and patch note passages each note is checked against. It sends nothing
+  about the player:**
   no questions, no settings, no install id. The address must be a web
   address, so a file on your computer is never sent. A video's channel name
   is left off the title before it is sent. It needs `ant auth login` or
@@ -271,11 +273,18 @@ address.
   notes were stopped, by kind, how many stored notes were stopped that
   should not have been, and the wrong notes that got through. A swapped name
   can still be true, so those are scored apart and worth reading by hand.
-  Nothing is stored. `--limit N` uses only the first N notes.
+  Nothing is stored. `--limit N` uses only the first N notes. With `--claude`
+  the stored notes and the wiki and patch note passages they are checked
+  against are sent to Anthropic. Notes taken from your own files, or filed
+  under your own authority, are left out of what is sent, and the command
+  says how many sources it left out. With `--model` nothing leaves your
+  computer.
 
 The call log and the decisions are kept in `pipeline.sqlite`, in the data
-folder. It holds the text Claude returned for each call. Delete it whenever
-you like: the only loss is that calls already answered are sent again.
+folder. It holds the text Claude returned for each call, every held note
+with its reason, and the history of calls and what they cost. You can delete
+it at any time. You then lose the list of held notes and the call history,
+and calls already answered are sent again.
 
 ### How answers stay grounded
 
@@ -370,7 +379,10 @@ sharing switch on the Privacy tab does.
 - Speech recognition, search and the language model run on your computer.
   Questions are answered by Ollama on `127.0.0.1`, not by a cloud model.
 - The network is used to download models, to fetch the sources you choose to
-  import and, if you agreed, to send the data described below.
+  import and, if you agreed, to send the data described below. The
+  `spectre-kb` tool also sends text to Anthropic when you run it with
+  `--claude`, and only then (see
+  [Notes from videos and threads](#notes-from-videos-and-threads)).
 
 ### What is sent, with your agreement
 

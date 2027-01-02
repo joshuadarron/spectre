@@ -1,4 +1,4 @@
-//! Checked notes against the game's wiki and the developer's patch notes.
+//! Checking notes against the game's wiki and the developer's patch notes.
 //!
 //! Notes come from videos and forum posts and may be wrong, out of date, or
 //! may credit one ghost with what another does. Each is set against
@@ -20,6 +20,10 @@ use crate::names::{Found, Names};
 /// sent. Changed whenever either changes, so stored answers to the old
 /// wording are not reused.
 pub const PROMPT_VERSION: &str = "check-2";
+
+/// How the reason of a note starts when its judge call failed. Such a note
+/// was never judged, and callers tell it apart by this text.
+pub const NOT_ASKED: &str = "the judge could not be asked";
 
 /// Where a note stands after the check. Only the first two can ship.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -415,7 +419,7 @@ where
                 Ok(reply) => verdict_for(&read_verdicts(reply), position + 1),
                 Err(error) => (
                     State::NotChecked,
-                    format!("the judge could not be asked: {error:#}"),
+                    format!("{NOT_ASKED}: {error:#}"),
                 ),
             });
         }
@@ -1090,6 +1094,7 @@ mod tests {
         // The cause is in the reason, not only the outermost message.
         assert!(checked.judged[0].reason.contains("the call was refused"));
         assert!(checked.judged[0].reason.contains("per-run limit"));
+        assert!(checked.judged[0].reason.starts_with(NOT_ASKED));
         assert!(document.sections.is_empty());
     }
 }

@@ -406,8 +406,7 @@ pub fn game_terms(kb: &KnowledgeBase) -> Result<Vec<String>> {
     Ok(terms)
 }
 
-/// Tokens a model on this computer may write for one part of a source. The
-/// same room `distil::notes` gives it.
+/// Tokens a model on this computer may write for one part of a source.
 const LOCAL_NOTES_TOKENS: u32 = 900;
 
 /// One source as notes, written by a model on this computer: the advice,

@@ -64,7 +64,7 @@ enum Command {
         #[arg(long = "dry-run")]
         dry_run: bool,
         /// With --claude: how many characters of the source Claude is given
-        /// at once.
+        /// at once. At least 1000.
         #[arg(long = "part-chars")]
         part_chars: Option<usize>,
         #[command(flatten)]
@@ -137,9 +137,10 @@ enum Command {
     /// the notes as they are. Nothing is stored.
     #[command(name = "check-test")]
     CheckTest {
-        /// Test Claude as the judge. Sends the stored notes and wiki
-        /// passages to Anthropic. All of this command's calls count as one
-        /// source for --limit-source.
+        /// Test Claude as the judge. Sends the stored notes and the wiki
+        /// and patch note passages they are checked against to Anthropic.
+        /// Notes taken from your own files are left out. All of this
+        /// command's calls count as one source for --limit-source.
         #[arg(long)]
         claude: bool,
         /// The Ollama model to test as the judge, or with --claude the
@@ -464,6 +465,7 @@ async fn main() -> Result<()> {
             if !claude && (part_chars.is_some() || spend.is_given()) {
                 bail!("--part-chars, --run and the --limit flags go with --notes --claude");
             }
+            let part_chars = notes::part_chars(part_chars)?;
             let stored = if !notes {
                 Some(ingest::add(&kb, &profile, &target, &meta.into()).await?)
             } else if claude {
@@ -471,7 +473,7 @@ async fn main() -> Result<()> {
                     model: model.unwrap_or_else(|| claude::DEFAULT_MODEL.to_string()),
                     limits: spend.limits(),
                     run: notes::run_id(spend.run),
-                    part_chars: part_chars.unwrap_or(claude::PART_CHARS),
+                    part_chars,
                     dry_run,
                 };
                 notes::add_with_claude(&kb, &profile, &target, &meta.into(), how).await?

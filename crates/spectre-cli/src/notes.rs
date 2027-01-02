@@ -11,9 +11,9 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
 use spectre_core::game::GameProfile;
-use spectre_core::ingest::check::{self, Judged, State};
+use spectre_core::ingest::check::{self, Judged, State, NOT_ASKED};
 use spectre_core::ingest::distil::{self, Held};
 use spectre_core::ingest::mutate::{self, Kind};
 use spectre_core::ingest::{self, mediawiki, youtube, AddOptions};
@@ -27,10 +27,15 @@ use crate::claude::{self, Writer};
 
 /// Added to the reason of a note the wiki was silent on and that did not
 /// ship, so the ledger tells it apart from silent advice that did.
+///
+/// This text is stored data: `held` finds it in reasons written by earlier
+/// runs. It must not change.
 const HELD_SILENT: &str = "(held: the wiki saying nothing is not enough for this note)";
-/// How the check starts the reason of a note whose judge call failed (see
-/// `check::check_with`). Such a note was not judged at all.
-const NOT_ASKED: &str = "the judge could not be asked";
+/// The fewest characters of a source Claude may be given at once. Smaller
+/// parts mean a paid call for every few words.
+const FEWEST_PART_CHARS: usize = 1_000;
+/// A few words to try the embedding model with before anything is paid for.
+const EMBEDDING_PROBE: &str = "ghost";
 /// What the calls of `check-test` are filed under, as step and as source.
 const TEST_STEP: &str = "check-test";
 /// Tokens a local judge may write for one batch of notes: a line each.
@@ -52,6 +57,79 @@ pub fn limits(per_call: Option<u64>, per_source: Option<u64>, per_run: Option<u6
         per_call: per_call.unwrap_or(default.per_call),
         per_source: per_source.unwrap_or(default.per_source),
         per_run: per_run.unwrap_or(default.per_run),
+    }
+}
+
+/// The part size for Claude: the one given, or the default. A size too
+/// small to hold a piece of advice is refused.
+pub fn part_chars(given: Option<usize>) -> Result<usize> {
+    match given {
+        None => Ok(claude::PART_CHARS),
+        Some(chars) if chars >= FEWEST_PART_CHARS => Ok(chars),
+        Some(chars) => bail!(
+            "--part-chars {chars} is too small: a part has at least {FEWEST_PART_CHARS} \
+             characters, or every few words become a call of their own"
+        ),
+    }
+}
+
+/// Makes sure the wiki check can look passages up, before anything is sent
+/// to Claude: it needs the embedding model, and so Ollama.
+async fn embedding_must_work(kb: &KnowledgeBase) -> Result<()> {
+    kb.query_vector(EMBEDDING_PROBE)
+        .await
+        .map(|_| ())
+        .context(
+            "the wiki check needs the embedding model, and it could not be used. Nothing was \
+             sent to Claude. Check that Ollama is running and try again",
+        )
+}
+
+/// The notes in a document, each with the topic it is filed under, as the
+/// check reads them.
+fn notes_of(document: &Document) -> Vec<(String, String)> {
+    document
+        .sections
+        .iter()
+        .flat_map(|section| {
+            section
+                .text
+                .lines()
+                .map(|line| line.trim().trim_start_matches("- ").trim())
+                .filter(|note| !note.is_empty())
+                .map(|note| (section.heading.trim().to_lowercase(), note.to_string()))
+        })
+        .collect()
+}
+
+/// The decisions written down when the check itself failed: every note
+/// that was waiting for it is on record as not checked, with the cause.
+fn unjudged(run: &str, source: &str, notes: &[(String, String)], cause: &str) -> Vec<Decision> {
+    notes
+        .iter()
+        .map(|(topic, note)| Decision {
+            run: run.to_string(),
+            source: source.to_string(),
+            note: note.clone(),
+            topic: topic.clone(),
+            stage: "check".to_string(),
+            state: State::NotChecked.as_str().to_string(),
+            reason: format!("the check failed before this note was judged: {cause}"),
+            passages: Vec::new(),
+        })
+        .collect()
+}
+
+/// Whether a stored source's notes may be sent to a judge. A model on this
+/// computer may read all of them. Claude may not be sent notes taken from
+/// the player's own files or filed as the player's own: those never leave
+/// the computer.
+pub fn may_be_judged(judge: &Judge, authority: &str, uri: &str) -> bool {
+    match judge {
+        Judge::Local(_) => true,
+        Judge::Claude(_) => {
+            authority != "user" && (uri.starts_with("http://") || uri.starts_with("https://"))
+        }
     }
 }
 
@@ -336,6 +414,7 @@ pub async fn add_with_claude(
         );
     }
     let names = Names::build(&terms, &profile.names);
+    embedding_must_work(kb).await?;
     let ledger = Arc::new(Ledger::open(&paths::pipeline_file()?)?);
     let writer = Writer::new(
         claude::client()?,
@@ -362,6 +441,7 @@ pub async fn add_with_claude(
     }
 
     let mut document = taken.document;
+    let waiting = notes_of(&document);
     let checked = check::check_with(
         kb,
         &profile.name,
@@ -370,7 +450,21 @@ pub async fn add_with_claude(
         |system, user| writer.write("check", check::PROMPT_VERSION, &source, system, user),
         progress("checking against the wiki", "batch"),
     )
-    .await?;
+    .await;
+    let checked = match checked {
+        Ok(checked) => checked,
+        Err(error) => {
+            // The notes were paid for. They stay on record, held.
+            for decision in unjudged(&how.run, &source, &waiting, &format!("{error:#}")) {
+                ledger.decide(&decision)?;
+            }
+            return Err(error.context(format!(
+                "the wiki check failed, so nothing was stored. The {} waiting for it are \
+                 written down as not checked (see `spectre-kb held`)",
+                counted(waiting.len(), "note")
+            )));
+        }
+    };
     for judged in &checked.judged {
         ledger.decide(&check_decision(&how.run, &source, judged))?;
     }
@@ -619,7 +713,7 @@ impl Score {
     /// "9 of 12 (75%)".
     fn text(&self) -> String {
         if self.judged == 0 {
-            return "none were made".to_string();
+            return "none were judged".to_string();
         }
         format!(
             "{} of {} ({:.0}%)",
@@ -674,8 +768,16 @@ fn kind_name(kind: Kind) -> &'static str {
 }
 
 pub fn check_test_report(judge: &str, tally: &Tally) -> String {
-    let mut lines = vec![
-        format!("Judge: {judge}"),
+    let mut lines = vec![format!("Judge: {judge}")];
+    if tally.not_run > 0 {
+        lines.push(format!(
+            "The check could not be run for {} because the judge could not be asked. They are \
+             left out of every figure below.",
+            counted(tally.not_run, "note")
+        ));
+    }
+    let wrong = tally.number.plus(tally.negated).plus(tally.swapped);
+    lines.extend([
         format!(
             "Stored notes as they are, that did not ship (false alarms): {}",
             tally.originals.text()
@@ -692,8 +794,10 @@ pub fn check_test_report(judge: &str, tally: &Tally) -> String {
          of what they do. Read a sample of the swapped notes that shipped before counting \
          them as misses."
             .to_string(),
-    ];
-    if tally.let_through.is_empty() {
+    ]);
+    if wrong.judged == 0 {
+        lines.push("Wrong notes that shipped: not known, since no wrong note was judged.".to_string());
+    } else if tally.let_through.is_empty() {
         lines.push("Wrong notes that shipped: none.".to_string());
     } else {
         lines.push(format!(
@@ -705,13 +809,6 @@ pub fn check_test_report(judge: &str, tally: &Tally) -> String {
             lines.push(format!("  [{kind}] {}", trial.note));
             lines.push(format!("      made from: {}", trial.original));
         }
-    }
-    if tally.not_run > 0 {
-        lines.push(format!(
-            "The check could not be run for {} because the judge could not be asked. They are \
-             left out of every figure above.",
-            counted(tally.not_run, "note")
-        ));
     }
     lines.join("\n")
 }
@@ -813,12 +910,23 @@ where
         .collect())
 }
 
-/// The notes the knowledge base holds, each once, with its topic heading.
-fn stored_notes(kb: &KnowledgeBase, limit: Option<usize>) -> Result<Vec<Candidate>> {
+/// The notes the knowledge base holds that this judge may read, each once,
+/// with its topic heading, and how many sources of notes were left out
+/// because their notes may not be sent to it.
+fn stored_notes(
+    kb: &KnowledgeBase,
+    judge: &Judge,
+    limit: Option<usize>,
+) -> Result<(Vec<Candidate>, usize)> {
     let mut notes: Vec<Candidate> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
+    let mut left_out = 0;
     for source in kb.store.list_sources()? {
         if source.kind != distil::KIND {
+            continue;
+        }
+        if !may_be_judged(judge, &source.authority, &source.uri) {
+            left_out += 1;
             continue;
         }
         for chunk in kb.store.leading_chunks(source.id, EVERY_CHUNK)? {
@@ -841,7 +949,7 @@ fn stored_notes(kb: &KnowledgeBase, limit: Option<usize>) -> Result<Vec<Candidat
     if let Some(limit) = limit {
         notes.truncate(limit);
     }
-    Ok(notes)
+    Ok((notes, left_out))
 }
 
 /// The ghosts' names: the subjects of the identification facts.
@@ -872,13 +980,34 @@ pub struct TestRun {
 /// with the chosen judge. Nothing is stored and no decision is written
 /// down; calls to Claude are logged like any other.
 pub async fn check_test(kb: &KnowledgeBase, profile: &GameProfile, how: TestRun) -> Result<()> {
-    let names = Names::build(&ingest::game_terms(kb)?, &profile.names);
-    let originals = stored_notes(kb, how.limit)?;
+    if how.limit == Some(0) {
+        bail!("--limit 0 leaves no notes to test with: give at least 1");
+    }
+    let terms = ingest::game_terms(kb)?;
+    if terms.is_empty() {
+        bail!(
+            "the knowledge base holds no wiki pages for {}, so there is nothing to check notes \
+             against. Run `spectre-kb sync` first.",
+            profile.name
+        );
+    }
+    let names = Names::build(&terms, &profile.names);
+    let (originals, left_out) = stored_notes(kb, &how.judge, how.limit)?;
+    if left_out > 0 {
+        println!(
+            "Left out {}: notes taken from your own files, or filed as your own, are not sent \
+             to Claude.",
+            counted(left_out, "source")
+        );
+    }
     if originals.is_empty() {
         bail!(
-            "the knowledge base holds no notes to test with. Add some first with \
+            "the knowledge base holds no notes this judge may be given. Add some first with \
              `spectre-kb add --notes --claude <address>`."
         );
+    }
+    if matches!(how.judge, Judge::Claude(_)) {
+        embedding_must_work(kb).await?;
     }
     let wrong = wrong_versions(&originals, &names, &ghost_names(kb)?);
     eprintln!(
@@ -1130,7 +1259,7 @@ mod tests {
 
     #[test]
     fn a_check_that_could_not_run_is_never_reported_as_nothing_shipped() {
-        let refused = "the judge could not be asked: not sent to Claude: over the limit";
+        let refused = &format!("{NOT_ASKED}: not sent to Claude: over the limit");
         let summary = summarise(
             &[],
             &[
@@ -1146,7 +1275,7 @@ mod tests {
         assert!(summary.held.is_empty());
         let text = summary_text(&summary);
         assert!(
-            text.starts_with("The check could not be run for 2 notes: the judge could not be asked"),
+            text.starts_with(&format!("The check could not be run for 2 notes: {NOT_ASKED}")),
             "{text}"
         );
         assert!(text.contains("over the limit"), "{text}");
@@ -1335,8 +1464,12 @@ mod tests {
         assert_eq!(tally.originals, Score::default());
         assert_eq!(tally.negated, Score { judged: 1, held: 1 });
         let report = check_test_report("a-judge", &tally);
-        assert!(report.contains("could not be run for 2 notes"), "{report}");
-        assert!(report.contains("left out of every figure"), "{report}");
+        // Said before the figures it qualifies.
+        let lines: Vec<&str> = report.lines().collect();
+        assert!(lines[1].contains("could not be run for 2 notes"), "{report}");
+        assert!(lines[1].contains("left out of every figure below"), "{report}");
+        assert!(report.contains("(false alarms): none were judged"), "{report}");
+        assert!(report.contains("Wrong notes that shipped: none."), "{report}");
 
         let asked = judged(JINN, State::NotChecked, false, "the judge gave no verdict");
         assert_eq!(outcome(&asked), Outcome::Held);
@@ -1344,7 +1477,7 @@ mod tests {
             JINN,
             State::NotChecked,
             false,
-            "the judge could not be asked: the service is busy",
+            &format!("{NOT_ASKED}: the service is busy"),
         );
         assert_eq!(outcome(&not_asked), Outcome::NotRun);
         assert_eq!(
@@ -1373,7 +1506,7 @@ mod tests {
         assert_eq!(lines[0], "Judge: claude-x");
         assert!(lines[1].ends_with("(false alarms): 6 of 40 (15%)"), "{report}");
         assert_eq!(lines[3], "  changed number          18 of 20 (90%)");
-        assert_eq!(lines[4], "  turned round            none were made");
+        assert_eq!(lines[4], "  turned round            none were judged");
         assert_eq!(lines[5], "  those two together      18 of 20 (90%)");
         assert_eq!(lines[6], "  swapped name            9 of 12 (75%)");
         assert!(lines[7].contains("can still be true"), "{report}");
@@ -1386,8 +1519,9 @@ mod tests {
         assert_eq!(lines[10], format!("      made from: {JINN}"));
         assert!(!report.contains("could not be run"));
 
-        let clean = check_test_report("claude-x", &Tally::default());
-        assert!(clean.contains("Wrong notes that shipped: none."), "{clean}");
+        tally.let_through.clear();
+        let clean = check_test_report("claude-x", &tally);
+        assert!(clean.ends_with("Wrong notes that shipped: none."), "{clean}");
     }
 
     fn candidate(topic: &str, note: &str) -> Candidate {
@@ -1456,5 +1590,95 @@ mod tests {
                 ("Loadout", "- Bring Incense on Nightmare."),
             ]
         );
+    }
+
+    #[test]
+    fn a_test_where_no_call_was_answered_claims_nothing() {
+        let trials = vec![
+            trial(None, Outcome::NotRun),
+            trial(Some(Kind::SwapName), Outcome::NotRun),
+            trial(Some(Kind::ChangeNumber), Outcome::NotRun),
+            trial(Some(Kind::Negate), Outcome::NotRun),
+        ];
+        let report = check_test_report("typo", &tally(&trials));
+        let lines: Vec<&str> = report.lines().collect();
+        assert_eq!(lines[0], "Judge: typo");
+        assert!(lines[1].starts_with("The check could not be run for 4 notes"), "{report}");
+        assert!(!report.contains("none were made"), "{report}");
+        assert_eq!(report.matches("none were judged").count(), 5, "{report}");
+        assert!(!report.contains("shipped: none"), "{report}");
+        assert!(
+            report.ends_with("Wrong notes that shipped: not known, since no wrong note was judged."),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn claude_is_never_given_notes_from_the_players_own_files() {
+        let claude = Judge::Claude("claude-x".into());
+        let local = Judge::Local("gemma".into());
+        assert!(may_be_judged(&claude, "community", VIDEO));
+        assert!(may_be_judged(&claude, "official", "http://example.com/patch"));
+        for (authority, uri) in [
+            ("user", "file:///C:/Users/me/my-notes.txt"),
+            ("community", "file:///C:/Users/me/transcript.txt"),
+            ("user", VIDEO),
+            ("community", "note:0123abcd"),
+            ("community", ""),
+        ] {
+            assert!(!may_be_judged(&claude, authority, uri), "{authority} {uri}");
+            assert!(may_be_judged(&local, authority, uri), "{authority} {uri}");
+        }
+    }
+
+    #[test]
+    fn a_part_too_small_to_hold_advice_is_refused() {
+        assert_eq!(part_chars(None).unwrap(), claude::PART_CHARS);
+        assert_eq!(part_chars(Some(1_000)).unwrap(), 1_000);
+        assert_eq!(part_chars(Some(6_000)).unwrap(), 6_000);
+        for small in [0, 1, 999] {
+            let refused = part_chars(Some(small)).unwrap_err().to_string();
+            assert!(refused.contains("too small"), "{refused}");
+            assert!(refused.contains("at least 1000"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn notes_waiting_for_a_check_that_failed_are_written_down_as_not_checked() {
+        let document = Document {
+            sections: vec![
+                Section {
+                    heading: "Ghosts".into(),
+                    text: format!("- {JINN}\n\n- {REVERSED}"),
+                },
+                Section {
+                    heading: "Loadout".into(),
+                    text: "- Bring Incense on Nightmare.".into(),
+                },
+            ],
+            ..Document::default()
+        };
+        let waiting = notes_of(&document);
+        assert_eq!(
+            waiting,
+            [
+                ("ghosts".to_string(), JINN.to_string()),
+                ("ghosts".to_string(), REVERSED.to_string()),
+                ("loadout".to_string(), "Bring Incense on Nightmare.".to_string()),
+            ]
+        );
+        let decisions = unjudged("run-1", VIDEO, &waiting, "Ollama is not running");
+        assert_eq!(decisions.len(), 3);
+        for (decision, (topic, note)) in decisions.iter().zip(&waiting) {
+            assert_eq!((&decision.topic, &decision.note), (topic, note));
+            assert_eq!(
+                (decision.stage.as_str(), decision.state.as_str()),
+                ("check", "not_checked")
+            );
+            assert_eq!((decision.run.as_str(), decision.source.as_str()), ("run-1", VIDEO));
+            assert!(decision.reason.contains("Ollama is not running"), "{}", decision.reason);
+            assert!(did_not_ship(decision));
+        }
+        assert!(unjudged("run-1", VIDEO, &[], "cause").is_empty());
     }
 }
