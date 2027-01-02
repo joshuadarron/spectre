@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import support
 import gate
@@ -28,7 +29,11 @@ class GateCase(unittest.TestCase):
     def gate(self, tags, *more, model="gemma"):
         """Returns (exit code, what was printed) for the gate over these graded runs."""
         cache = support.graded_runs(self.runs, tags, model)
-        return support.quiet(gate.main, ["--baseline", "pinned", "--candidate", "notes", "--runs", self.runs, "--cache", cache] + list(more))
+        return self.again(cache, *more)
+
+    def again(self, cache, *more):
+        arguments = ["--baseline", "pinned", "--candidate", "notes", "--runs", self.runs, "--cache", cache, "--key", os.path.join(self.runs, "key.json")]
+        return support.quiet(gate.main, arguments + list(more))
 
 
 class Passing(GateCase):
@@ -148,7 +153,7 @@ class Refusals(GateCase):
 
     def test_the_same_tag_on_both_sides_is_refused(self):
         cache = support.graded_runs(self.runs, {"pinned": [all_right()] * 2})
-        code, _ = support.quiet(gate.main, ["--baseline", "pinned", "--candidate", "pinned", "--runs", self.runs, "--cache", cache])
+        code, _ = self.again(cache, "--candidate", "pinned")
         self.assertEqual(code, 2)
 
     def test_a_refusal_is_not_a_pass_or_a_fail(self):
@@ -159,34 +164,149 @@ class Refusals(GateCase):
 
 
 class Models(GateCase):
-    def two_models(self):
+    def two_models(self, *more):
         """Both tags answered by two models; the candidate is only worse for 'small'."""
-        mapping = {}
-        cache = {}
-        for model, notes in (("gemma", [all_right()] * 2), ("small", [all_right(q01=0)] * 2)):
-            folder = tempfile.TemporaryDirectory()
-            self.addCleanup(folder.cleanup)
-            cache_path = support.graded_runs(folder.name, {"pinned": [all_right()] * 2, "notes": notes}, model)
-            for where in support.read_json(os.path.join(folder.name, "mapping.json")).values():
-                mapping["a%04d" % len(mapping)] = where
-            cache.update(support.read_json(cache_path))
-        support.write_json(os.path.join(self.runs, "mapping.json"), mapping)
-        self.cache = os.path.join(self.runs, "grade-cache.json")
-        support.write_json(self.cache, cache)
-
-    def run_gate(self, *more):
-        return support.quiet(gate.main, ["--baseline", "pinned", "--candidate", "notes", "--runs", self.runs, "--cache", self.cache] + list(more))
+        pinned = [all_right()] * 2
+        cache = support.graded(self.runs, {"gemma": {"pinned": pinned, "notes": pinned}, "small": {"pinned": pinned, "notes": [all_right(q01=0)] * 2}})
+        return self.again(cache, *more)
 
     def test_two_models_under_the_tags_are_refused_until_one_is_named(self):
-        self.two_models()
-        code, printed = self.run_gate()
+        code, printed = self.two_models()
         self.assertEqual(code, 2)
         self.assertIn("--model", printed)
 
     def test_the_named_model_alone_is_compared(self):
-        self.two_models()
-        self.assertEqual(self.run_gate("--model", "gemma")[0], 0)
-        self.assertEqual(self.run_gate("--model", "small")[0], 1)
+        self.assertEqual(self.two_models("--model", "gemma")[0], 0)
+        self.assertEqual(self.two_models("--model", "small")[0], 1)
+
+
+class WhatItWasGiven(GateCase):
+    """Anything that stops the comparison is a refusal (2), never a fail (1)."""
+
+    def worse(self):
+        return support.graded_runs(self.runs, {"pinned": [all_right()] * 2, "notes": [all_right(q01=0)] * 2})
+
+    def refused(self, cache, *more):
+        code, printed = self.again(cache, *more)
+        self.assertEqual(code, 2, printed)
+        self.assertIn("REFUSED", printed)
+        self.assertNotIn("Traceback", printed)
+        return printed
+
+    def test_missing_recorded_answers_are_refused(self):
+        cache = self.worse()
+        os.remove(os.path.join(self.runs, "results.jsonl"))
+        self.assertIn("are not there", self.refused(cache))
+
+    def test_answers_recorded_under_another_file_name_have_to_be_named(self):
+        cache = self.worse()
+        elsewhere = os.path.join(self.runs, "gate.jsonl")
+        os.replace(os.path.join(self.runs, "results.jsonl"), elsewhere)
+        self.refused(cache)
+        self.assertEqual(self.again(cache, "--results", elsewhere)[0], 1)
+
+    def test_grades_made_under_an_old_key_cannot_decide_when_the_answers_are_in_another_file(self):
+        # The case a reviewer found: results under another name, the key edited, and no --results.
+        cache = support.graded_runs(self.runs, {"pinned": [all_right()] * 2, "notes": [all_right()] * 2})
+        elsewhere = os.path.join(self.runs, "gate.jsonl")
+        os.replace(os.path.join(self.runs, "results.jsonl"), elsewhere)
+        key_path = os.path.join(self.runs, "key.json")
+        key = support.read_json(key_path)
+        key[0]["turns"][0]["reference"] = "Changed after a patch."
+        support.write_json(key_path, key)
+        self.refused(cache)
+        self.assertIn("Run packet.py again", self.refused(cache, "--results", elsewhere))
+
+    def test_a_missing_mapping_is_refused(self):
+        cache = self.worse()
+        os.remove(os.path.join(self.runs, "mapping.json"))
+        self.assertIn("Run packet.py first", self.refused(cache))
+
+    def test_a_grades_file_that_is_not_json_is_refused(self):
+        cache = self.worse()
+        with open(os.path.join(self.runs, "grades-1.json"), "w", encoding="utf-8") as file:
+            file.write("[{'aid': ")
+        self.assertIn("is not valid JSON", self.refused(cache))
+
+    def test_a_grades_file_that_is_not_a_list_is_refused(self):
+        cache = self.worse()
+        support.write_json(os.path.join(self.runs, "grades-1.json"), {"aid": "g0", "score": 2})
+        self.assertIn("is not a list of grades", self.refused(cache))
+
+    def test_a_recorded_question_that_is_not_in_the_key_is_refused(self):
+        cache = self.worse()
+        key_path = os.path.join(self.runs, "key.json")
+        support.write_json(key_path, support.read_json(key_path)[1:])
+        self.assertIn("which is not in the answer key", self.refused(cache))
+
+    def test_a_key_that_cannot_be_read_is_refused(self):
+        cache = self.worse()
+        self.assertIn("the answer key", self.refused(cache, "--key", os.path.join(self.runs, "no-key.json")))
+        with open(os.path.join(self.runs, "key.json"), "w", encoding="utf-8") as file:
+            file.write("not json")
+        self.assertIn("the answer key", self.refused(cache))
+
+    def test_a_cache_that_is_not_json_is_refused(self):
+        cache = self.worse()
+        with open(cache, "w", encoding="utf-8") as file:
+            file.write("{")
+        self.assertIn("the grade cache", self.refused(cache))
+
+    def test_a_cached_grade_that_is_not_usable_is_refused(self):
+        for broken in ({"score": 5, "false_claim": False}, {"score": "2", "false_claim": False}, {"score": 2}, {"score": 2, "false_claim": True}, "2"):
+            cache = support.graded_runs(self.runs, {"pinned": [all_right()] * 2, "notes": [all_right()] * 2})
+            entries = support.read_json(cache)
+            entries[sorted(entries)[0]] = broken
+            support.write_json(cache, entries)
+            self.assertIn("not a usable grade", self.refused(cache))
+
+    def test_an_error_nobody_foresaw_is_refused_too(self):
+        cache = self.worse()
+        with mock.patch.object(gate, "compare", side_effect=ZeroDivisionError("boom")):
+            self.assertIn("boom", self.refused(cache))
+
+    def test_a_baseline_answer_that_is_an_error_is_refused(self):
+        cache = self.worse()
+        results = os.path.join(self.runs, "results.jsonl")
+        records = grades.load_records(results)
+        records[0]["turns"] = [{"answer": None, "error": "timeout"}]
+        support.write_results(results, records)
+        key = grades.load_key(os.path.join(self.runs, "key.json"))
+        found = grades.rows(records, key)
+        support.write_json(os.path.join(self.runs, "mapping.json"), grades.mapping_of(found))
+        entries = support.read_json(cache)
+        entries[found[0]["cache"]] = {"score": 0, "false_claim": False, "declined": False, "why": "no answer"}
+        support.write_json(cache, entries)
+        printed = self.refused(cache)
+        self.assertIn("1 answers of the baseline pinned are errors such as a timeout", printed)
+
+    def test_a_candidate_answer_that_is_an_error_counts_as_wrong(self):
+        cache = self.worse()
+        results = os.path.join(self.runs, "results.jsonl")
+        records = grades.load_records(results)
+        last = len(records) - 1
+        records[last]["turns"] = [{"answer": None, "error": "timeout"}]
+        support.write_results(results, records)
+        found = grades.rows(records, grades.load_key(os.path.join(self.runs, "key.json")))
+        support.write_json(os.path.join(self.runs, "mapping.json"), grades.mapping_of(found))
+        entries = support.read_json(cache)
+        entries[found[last]["cache"]] = {"score": 0, "false_claim": False, "declined": False, "why": "no answer"}
+        support.write_json(cache, entries)
+        self.assertEqual(self.again(cache)[0], 1)
+
+
+class Subset(GateCase):
+    def test_the_report_says_how_many_of_the_keys_turns_were_compared(self):
+        _, printed = self.gate({"pinned": [all_right()] * 2, "notes": [all_right()] * 2})
+        self.assertRegex(printed, r"turns\s+10 of 10 in the answer key\n")
+
+    def test_a_run_over_part_of_the_key_is_marked_as_a_subset(self):
+        cache = support.graded_runs(self.runs, {"pinned": [all_right()] * 2, "notes": [all_right()] * 2})
+        key_path = os.path.join(self.runs, "key.json")
+        support.write_json(key_path, support.read_json(key_path) + [{"id": "q99", "turns": [{"question": "extra"}]}])
+        code, printed = self.again(cache)
+        self.assertEqual(code, 0)
+        self.assertRegex(printed, r"turns\s+10 of 11 in the answer key\s+\(a subset")
 
 
 class FromRecordedAnswers(unittest.TestCase):
@@ -256,7 +376,7 @@ class FromRecordedAnswers(unittest.TestCase):
         # A mapping made with the new key finds no grade in the cache.
         mapping, items = packet.build(grades.load_records(self.results), grades.load_key(changed), grades.load_cache(self.cache))
         support.write_json(os.path.join(self.runs, "mapping.json"), mapping)
-        os.remove(os.path.join(self.runs, "grades-1.json"))
+        self.assertFalse(os.path.exists(os.path.join(self.runs, "grades-1.json")))
         self.assertEqual(len(items[0]["answers"]), 1)
         code, printed = self.gate("--key", changed)
         self.assertEqual(code, 2)

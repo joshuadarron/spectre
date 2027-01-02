@@ -21,11 +21,43 @@ from run import tool_command
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+KNOWLEDGE_BASE = "phasmophobia.sqlite"
 
 
-def own_data():
-    """The folder SPECTRE itself uses on this computer, when it can be told."""
-    return os.path.join(os.environ["APPDATA"], "spectre") if os.environ.get("APPDATA") else None
+def own_data(environ):
+    """The folder SPECTRE itself uses on this computer (see paths.rs), or None when it cannot be worked out."""
+    if os.name == "nt":
+        base = environ.get("APPDATA")
+    elif sys.platform == "darwin":
+        base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    else:
+        base = environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "spectre") if base else None
+
+
+def same_folder(one, other):
+    """True when both paths are the same folder, however each is spelled
+    (another case, a short name, a link)."""
+    if os.path.exists(one) and os.path.exists(other):
+        return os.path.samefile(one, other)
+    return os.path.normcase(os.path.realpath(one)) == os.path.normcase(os.path.realpath(other))
+
+
+def refusal(data, environ):
+    """Why false notes must not be planted in `data`, or None when they may be."""
+    if not os.path.isdir(data):
+        return "%s is not a folder. Point --data at a copy of the knowledge base under test." % data
+    own = own_data(environ)
+    if own is None:
+        return "SPECTRE's own data folder cannot be worked out (APPDATA is not set), so nothing can show that %s is not it." % data
+    if same_folder(data, own):
+        return "%s is SPECTRE's own data folder. False notes are only planted in a copy." % data
+    inherited = environ.get("SPECTRE_DATA_DIR")
+    if inherited and same_folder(data, inherited):
+        return "%s is the folder SPECTRE_DATA_DIR already points at, so it is the one in use here. False notes are only planted in a copy made for this test." % data
+    if not os.path.isfile(os.path.join(data, "kb", KNOWLEDGE_BASE)):
+        return "%s holds no knowledge base (kb/%s). Point --data at a copy of the knowledge base under test." % (data, KNOWLEDGE_BASE)
+    return None
 
 
 def main(argv=None):
@@ -36,12 +68,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     data = os.path.abspath(args.data)
-    if not os.path.isdir(data):
-        print("%s is not a folder. Point --data at a copy of the knowledge base under test." % data)
-        return 2
-    own = own_data()
-    if own and os.path.normcase(os.path.abspath(own)) == os.path.normcase(data):
-        print("%s is SPECTRE's own data folder. False notes are only planted in a copy." % data)
+    why_not = refusal(data, os.environ)
+    if why_not:
+        print(why_not)
         return 2
 
     with open(args.planted, encoding="utf-8") as file:

@@ -25,7 +25,7 @@ published.
 | `plant.py` | Adds the false notes to a knowledge base, to test the gate. |
 | `tests/` | Tests of the scripts. They need no tool, model or network. |
 | `baseline/` | Graded results of earlier runs. |
-| `runs/` | Working files of the current run, and the grade cache. Not kept in git. |
+| `runs/` | Working files of the current run, the grade cache, and folded grades files in `folded/`. Not kept in git. |
 
 ## Running it
 
@@ -63,22 +63,34 @@ every run that gave that answer.
 - The `aid` a grader sees is the start of the cache key. A grades file left
   over from an earlier packet can therefore only ever grade the answers it
   was written for.
-- `score.py` and `gate.py` fold `runs/grades-*.json` into the cache before
-  they read it. `python bench/grades.py` does only that, and says how many
-  answers still have no grade.
+- `packet.py`, `score.py` and `gate.py` fold `runs/grades-*.json` into the
+  cache before they read it. `python bench/grades.py` does only that, and
+  says how many answers still have no grade.
+- A grades file is folded once and then moved to `runs/folded/`. It goes into
+  the cache in use at that moment and into no later one. To correct a grade,
+  write a new grades file with the corrected entry; it replaces the cached
+  grade.
 - Changing a question's entry in `key.json` changes the hash, so its old
   grades are not found and its answers go to the grader again. `score.py` and
   `gate.py` refuse a `mapping.json` made before the key or the results
-  changed; run `packet.py` again.
-- A grade without a score of 0, 1 or 2 and a true or false `false_claim` is
-  left out. The answer stays ungraded, and the gate refuses to decide.
+  changed; run `packet.py` again. They need the recorded answers to check
+  that, so they stop when the results file is not there: if `run.py --out`
+  wrote it under another name, pass that name with `--results`.
+- A grade without a score of 0, 1 or 2 and a true or false `false_claim`, or
+  with a score of 2 and a false claim (which `GRADING.md` forbids), is left
+  out. The answer stays ungraded, and the gate refuses to decide. Entries in
+  the cache file are checked the same way every time they are read.
 - `--cache PATH` on `packet.py`, `grades.py`, `score.py` and `gate.py` uses
   another cache file. The cache lives in `runs/`, which git ignores: copy it
   somewhere safe if the pinned baseline's grades must outlive this folder.
 
 Because the candidate's new answers are graded later than the baseline's, the
 grader must be the same one and must follow `GRADING.md` unchanged. After a
-change of grader or of the grading instructions, start a new cache.
+change of grader or of the grading instructions, start a new cache (`--cache`
+with a new path). Grades files that were already folded are in
+`runs/folded/` and stay out of it. A grades file from the old grader that is
+still in `runs/` has not been folded anywhere yet: move it away first, or it
+goes into the new cache.
 
 ## The gate
 
@@ -105,10 +117,23 @@ with the reasons, when any of these is true:
 
 It exits 0 when none is true. It exits 2, deciding nothing, when the
 comparison would not be fair: the tags have different numbers of runs, a run
-does not cover every question the others do, any answer has no grade, the
-tags hold more than one model and `--model` names none, `mapping.json` is out
-of date, or there are fewer than two runs per tag. `--allow-single` lifts
-only the last of these, for trying things out; a single run is not evidence.
+does not cover every question the others do, any answer has no usable grade,
+a baseline answer is an error such as a timeout (it would score 0 and switch
+off rule 1 for that turn; record the baseline again under a new tag), the
+tags hold more than one model and `--model` names none, the recorded answers
+are missing, `mapping.json` is out of date, or there are fewer than two runs
+per tag. `--allow-single` lifts only the last of these, for trying things
+out; a single run is not evidence.
+
+Exit 1 only ever means "compared and failed". A file that is missing or
+cannot be read (grades, key, cache, results), a recorded question the key
+does not have, or any error the gate did not expect is exit 2 with the
+reason on one line. `score.py` likewise exits 2 when it cannot add up and 1
+only when `--at-least` is not reached.
+
+The report says how many turns were compared out of those in the answer key
+("turns 50 of 50"), so a run over part of the questions cannot pass for the
+whole benchmark.
 
 **A candidate that fails is not run again until it passes.** Asking again
 re-rolls the noise, and with enough tries a bad knowledge base gets through.
@@ -148,8 +173,13 @@ python bench/gate.py --baseline pinned --candidate planted
 not reach the answers or the grading did not notice them, and either way the
 gate cannot catch a wrong note: do not trust its passes until that is
 understood. Run it when the gate, the retrieval of notes or the grader
-changes. `plant.py` refuses SPECTRE's own data folder; only ever plant in a
-copy, and never publish from one.
+changes.
+
+Only ever plant in a copy, and never publish from one. `plant.py` refuses
+(exit 2) a folder without `kb/phasmophobia.sqlite`, SPECTRE's own data
+folder however the path is spelled, the folder an already set
+`SPECTRE_DATA_DIR` points at, and any folder at all when it cannot work out
+where SPECTRE's own data is.
 
 ## Tests
 

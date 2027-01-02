@@ -15,9 +15,12 @@ turn across those runs. The gate fails (exit 1) when any of these is true:
      below the baseline's.
 
 It refuses to decide (exit 2) when the comparison would not be fair: the tags
-have different numbers of runs, a run is incomplete, an answer has no grade,
-mapping.json is older than the results or the answer key, or there are fewer
-than two runs per tag (--allow-single lifts only that last one).
+have different numbers of runs, a run is incomplete, an answer has no usable
+grade, a baseline answer is an error such as a timeout, the recorded answers
+are missing, mapping.json is older than the results or the answer key, a file
+cannot be read, or there are fewer than two runs per tag (--allow-single
+lifts only that last one). Exit 1 always means the candidate was compared and
+failed; anything that stops the comparison is exit 2.
 
 A candidate that fails is not to be asked again until it passes: with enough
 tries, noise alone gets a bad knowledge base through.
@@ -31,7 +34,7 @@ import grades
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-class Refused(Exception):
+class Refused(grades.Problem):
     """The gate cannot make a fair comparison from what it was given."""
 
 
@@ -64,10 +67,23 @@ def collect(mapping, cache, tag, model):
         run = runs.setdefault(where["run"], {})
         if place in run:
             raise Refused("tag %s has %s twice in run %s. Each run has to ask every question once." % (tag, turn_name(place), where["run"]))
-        run[place] = cache.get(where["cache"])
+        run[place] = grades.grade_of(cache, where["cache"])
     if not runs:
         raise Refused("no answers with the tag %s for the model %s" % (tag, model))
     return runs
+
+
+def check_answered(found, tag, model):
+    """Refuses a baseline with failed answers. A timeout scores 0, which would
+    switch off the right-to-wrong rule for that turn and lower the bar for
+    the mean, so a baseline like that lets a worse candidate through."""
+    failed = [row for row in found if row["tag"] == tag and row["model"] == model and row["failed"]]
+    if failed:
+        first = failed[0]
+        raise Refused(
+            "%d answers of the baseline %s are errors such as a timeout (for example %s in run %s: %s). Record the baseline again under a new tag."
+            % (len(failed), tag, turn_name((first["id"], first["turn"])), first["run"], first["answer"])
+        )
 
 
 def check_fair(baseline, candidate, names, allow_single):
@@ -134,23 +150,25 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        if args.baseline == args.candidate:
-            raise Refused("the baseline and the candidate are the same tag")
-        try:
-            mapping = grades.load_mapping(args.runs)
-        except (OSError, ValueError) as error:
-            raise Refused(str(error))
-        results = args.results or os.path.join(args.runs, "results.jsonl")
-        if grades.stale(mapping, results, args.key):
-            raise Refused(grades.STALE % results)
-        cache = grades.fold(args.runs, args.cache)
-        model = pick_model(mapping, (args.baseline, args.candidate), args.model)
-        baseline = collect(mapping, cache, args.baseline, model)
-        candidate = collect(mapping, cache, args.candidate, model)
-        check_fair(baseline, candidate, (args.baseline, args.candidate), args.allow_single)
-    except Refused as refusal:
-        print("REFUSED: %s" % refusal)
-        return 2
+        return decide(args)
+    except grades.Problem as problem:
+        print("REFUSED: %s" % problem)
+    except Exception as error:  # A crash must never look like a FAIL (exit 1).
+        print("REFUSED: the gate stopped on an error it did not expect: %s: %s" % (type(error).__name__, error))
+    return 2
+
+
+def decide(args):
+    if args.baseline == args.candidate:
+        raise Refused("the baseline and the candidate are the same tag")
+    mapping = grades.load_mapping(args.runs)
+    found = grades.current(mapping, args.results or os.path.join(args.runs, "results.jsonl"), args.key)
+    cache = grades.fold(args.runs, args.cache)
+    model = pick_model(mapping, (args.baseline, args.candidate), args.model)
+    baseline = collect(mapping, cache, args.baseline, model)
+    candidate = collect(mapping, cache, args.candidate, model)
+    check_answered(found, args.baseline, model)
+    check_fair(baseline, candidate, (args.baseline, args.candidate), args.allow_single)
 
     reasons, changed, base_mean, cand_mean = compare(baseline, candidate, args.margin)
 
@@ -158,6 +176,9 @@ def main(argv=None):
     print("baseline   %-16s %d runs  mean %5.1f%%" % (args.baseline, len(baseline), base_mean))
     print("candidate  %-16s %d runs  mean %5.1f%%" % (args.candidate, len(candidate), cand_mean))
     print("margin     %.1f points" % args.margin)
+    turns = len(next(iter(baseline.values())))
+    in_key = sum(len(entry) for entry in grades.load_key(args.key).values())
+    print("turns      %d of %d in the answer key%s" % (turns, in_key, "" if turns == in_key else "  (a subset: this is not the whole benchmark)"))
     print()
     if changed:
         print("Turns that changed (scores per run; false claims as runs with one):")

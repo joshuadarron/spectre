@@ -103,8 +103,8 @@ class Main(unittest.TestCase):
         self.cache = os.path.join(self.runs, "grade-cache.json")
         support.write_results(self.results, [support.record("before", run, "q01", ["It stops a hunt from starting."]) for run in (1, 2)])
 
-    def packet(self):
-        with mock.patch("sys.argv", ["packet.py", "--results", self.results, "--cache", self.cache]):
+    def packet(self, cache=None):
+        with mock.patch("sys.argv", ["packet.py", "--results", self.results, "--cache", cache or self.cache]):
             return support.quiet(packet.main)[1]
 
     def test_it_writes_the_mapping_and_one_answer_to_grade(self):
@@ -124,6 +124,39 @@ class Main(unittest.TestCase):
         self.assertIn("0 to grade", printed)
         self.assertFalse(os.path.exists(os.path.join(self.runs, "packet-1.json")))
         self.assertEqual(len(support.read_json(os.path.join(self.runs, "mapping.json"))), 2)
+
+    def grade_the_packet(self):
+        aid = answers_in(support.read_json(os.path.join(self.runs, "packet-1.json")))[0]["aid"]
+        support.write_json(os.path.join(self.runs, "grades-1.json"), [{"aid": aid, "score": 2, "false_claim": False}])
+
+    def test_grades_still_in_the_folder_are_folded_and_set_aside_before_a_new_packet(self):
+        self.packet()
+        self.grade_the_packet()
+        printed = self.packet()
+        self.assertIn("0 to grade", printed)
+        self.assertEqual(len(support.read_json(self.cache)), 1)
+        self.assertFalse(os.path.exists(os.path.join(self.runs, "grades-1.json")))
+        self.assertEqual(os.listdir(os.path.join(self.runs, "folded")), ["grades-1.json"])
+
+    def test_a_new_cache_is_not_filled_from_the_old_graders_files(self):
+        self.packet()
+        self.grade_the_packet()
+        grades.fold(self.runs, self.cache, say=lambda line: None)
+        fresh = os.path.join(self.runs, "new-grader.json")
+        printed = self.packet(fresh)
+        self.assertIn("1 to grade", printed)
+        self.assertFalse(os.path.exists(fresh))
+
+    def test_a_mapping_from_an_older_packet_does_not_stop_a_new_one(self):
+        support.write_json(os.path.join(self.runs, "mapping.json"), {"a0000": {"tag": "before", "model": "gemma", "id": "q01", "turn": 0}})
+        support.write_json(os.path.join(self.runs, "grades-1.json"), [{"aid": "a0000", "score": 2, "false_claim": False}])
+        self.assertIn("1 to grade", self.packet())
+
+    def test_results_that_are_not_there_stop_it_with_a_plain_message(self):
+        os.remove(self.results)
+        with self.assertRaises(SystemExit) as stopped:
+            self.packet()
+        self.assertIn("are not there", str(stopped.exception))
 
 
 if __name__ == "__main__":

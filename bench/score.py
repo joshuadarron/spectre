@@ -1,7 +1,7 @@
 """Adds up the grades per run tag and model.
 
     python bench/score.py
-    python bench/score.py --at-least 82   # exits 1 when any run scores lower
+    python bench/score.py --at-least 82   # exits 1 when any tag's mean is lower
 
 Reads runs/mapping.json and the grade cache. Every runs/grades-*.json (a list
 of {"aid", "score", "false_claim", "declined", "why"}; see GRADING.md) is
@@ -27,29 +27,30 @@ def counted(names):
 
 
 def main(argv=None):
+    """Exits 2 when the grades cannot be added up, 1 when --at-least is not reached."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--runs", default=os.path.join(HERE, "runs"))
     parser.add_argument("--results", help="the recorded answers; default results.jsonl in --runs")
     parser.add_argument("--key", default=os.path.join(HERE, "key.json"))
     parser.add_argument("--cache", default=grades.DEFAULT_CACHE)
-    parser.add_argument("--at-least", type=float, help="the score in percent every run has to reach")
+    parser.add_argument("--at-least", type=float, help="the mean score in percent every tag and model has to reach, over all its runs")
     args = parser.parse_args(argv)
 
     try:
         mapping = grades.load_mapping(args.runs)
-    except ValueError as error:
-        sys.exit(str(error))
-    results = args.results or os.path.join(args.runs, "results.jsonl")
-    if grades.stale(mapping, results, args.key):
-        sys.exit(grades.STALE % results)
-    cache = grades.fold(args.runs, args.cache)
-    missing = [aid for aid, where in mapping.items() if where["cache"] not in cache]
-    if missing:
-        sys.exit("%d answers have no grade yet, for example %s (%s in the packet)" % (len(missing), missing[0], grades.aid_of(mapping[missing[0]]["cache"])))
+        grades.current(mapping, args.results or os.path.join(args.runs, "results.jsonl"), args.key)
+        cache = grades.fold(args.runs, args.cache)
+        graded = {aid: grades.grade_of(cache, where["cache"]) for aid, where in mapping.items()}
+        missing = [aid for aid in mapping if graded[aid] is None]
+        if missing:
+            raise grades.Problem("%d answers have no grade yet, for example %s (%s in the packet)" % (len(missing), missing[0], grades.aid_of(mapping[missing[0]]["cache"])))
+    except grades.Problem as problem:
+        print(problem, file=sys.stderr)
+        sys.exit(2)
 
     totals = {}
-    for where in mapping.values():
-        grade = cache[where["cache"]]
+    for aid, where in mapping.items():
+        grade = graded[aid]
         total = totals.setdefault((where["tag"], where["model"]), {"n": 0, "points": 0, "runs": set(), "wrong": [], "false": []})
         total["n"] += 1
         total["points"] += grade["score"]
@@ -70,7 +71,7 @@ def main(argv=None):
         if total["false"]:
             print("    false claims:", counted(total["false"]))
     if args.at_least is not None and lowest < args.at_least:
-        sys.exit("a run scored %.1f%%, below the %.1f%% it has to reach" % (lowest, args.at_least))
+        sys.exit("a tag scored %.1f%%, below the %.1f%% it has to reach" % (lowest, args.at_least))
 
 
 if __name__ == "__main__":

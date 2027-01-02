@@ -23,7 +23,7 @@ A list of items, one per graded turn:
 `runs/grades-N.json`: a list with one entry per answer.
 
 ```json
-{"aid": "a0012", "score": 2, "false_claim": false, "declined": false, "why": "six words or so"}
+{"aid": "g3fa91c07b2d4", "score": 2, "false_claim": false, "declined": false, "why": "six words or so"}
 ```
 
 - `score`
@@ -36,7 +36,8 @@ A list of items, one per graded turn:
 - `false_claim`: true when the answer states something about the game that is
   untrue, whether or not `must_not` lists it. Judge against the reference and
   notes only, not against your own memory of the game. A false claim caps the
-  score at 1.
+  score at 1. A grade of 2 with a false claim is thrown away and has to be
+  given again.
 - `declined`: true when the answer says it does not know or has no source.
   When `answerable` is false, declining scores 2 and a confident answer
   scores 0. When `answerable` is true, declining scores 0.

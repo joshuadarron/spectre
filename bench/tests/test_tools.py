@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -52,7 +53,18 @@ class Plant(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
-        self.data = self.folder.name
+        self.data = os.path.join(self.folder.name, "copy")
+        os.makedirs(os.path.join(self.data, "kb"))
+        open(os.path.join(self.data, "kb", "phasmophobia.sqlite"), "w").close()
+        # The player's own folder, as far as these tests go. Nothing real is looked at.
+        self.appdata = os.path.join(self.folder.name, "appdata")
+        self.own = os.path.join(self.appdata, "spectre")
+        os.makedirs(os.path.join(self.own, "kb"))
+        open(os.path.join(self.own, "kb", "phasmophobia.sqlite"), "w").close()
+        environment = mock.patch.dict(os.environ, {"APPDATA": self.appdata, "XDG_DATA_HOME": self.appdata})
+        environment.start()
+        self.addCleanup(environment.stop)
+        os.environ.pop("SPECTRE_DATA_DIR", None)
 
     def plant(self, data=None):
         return support.quiet(plant.main, ["--data", data or self.data, "--tool", FAKE_TOOL])
@@ -78,13 +90,41 @@ class Plant(unittest.TestCase):
         code, _ = self.plant(os.path.join(self.data, "missing"))
         self.assertEqual(code, 2)
 
+    def refused(self, data=None):
+        code, printed = self.plant(data)
+        self.assertEqual(code, 2, printed)
+        for folder in (self.data, self.own):
+            self.assertFalse(os.path.exists(os.path.join(folder, "notes.jsonl")))
+        return printed
+
+    def test_a_folder_with_no_knowledge_base_is_refused(self):
+        os.remove(os.path.join(self.data, "kb", "phasmophobia.sqlite"))
+        self.assertIn("holds no knowledge base", self.refused())
+
+    @unittest.skipIf(sys.platform == "darwin", "the own folder does not come from the environment there")
     def test_the_players_own_data_folder_is_refused(self):
-        own = os.path.join(self.data, "spectre")
-        os.mkdir(own)
-        with mock.patch.dict(os.environ, {"APPDATA": self.data}):
-            code, printed = self.plant(own)
-        self.assertEqual(code, 2)
-        self.assertFalse(os.path.exists(os.path.join(own, "notes.jsonl")))
+        self.assertIn("own data folder", self.refused(self.own))
+
+    def test_the_players_own_data_folder_is_refused_however_it_is_spelled(self):
+        # As with a short name or a link: the spelling differs, the folder is the same.
+        with mock.patch.object(plant, "own_data", return_value=self.own), mock.patch("os.path.samefile", return_value=True) as same:
+            self.assertIn("own data folder", self.refused())
+        same.assert_called_with(self.data, self.own)
+
+    def test_two_folders_are_told_apart_by_what_they_are_not_by_their_names(self):
+        self.assertTrue(plant.same_folder(self.data, os.path.join(self.data, "kb", "..")))
+        self.assertFalse(plant.same_folder(self.data, self.own))
+        self.assertTrue(plant.same_folder(os.path.join(self.data, "gone"), os.path.join(self.data, "kb", "..", "gone")))
+
+    def test_the_folder_an_inherited_setting_points_at_is_refused(self):
+        with mock.patch.dict(os.environ, {"SPECTRE_DATA_DIR": os.path.join(self.data, "kb", "..")}):
+            self.assertIn("SPECTRE_DATA_DIR already points at", self.refused())
+
+    @unittest.skipUnless(os.name == "nt", "the own folder only comes from APPDATA on Windows")
+    def test_it_refuses_when_the_players_own_folder_cannot_be_worked_out(self):
+        with mock.patch.dict(os.environ):
+            del os.environ["APPDATA"]
+            self.assertIn("cannot be worked out", self.refused())
 
 
 class PlantedNotes(unittest.TestCase):

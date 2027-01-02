@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -43,20 +45,53 @@ class Score(unittest.TestCase):
     def test_the_grades_are_kept_in_the_cache_file(self):
         self.grade({"It stops a hunt from starting.": 2, "It ends a hunt.": 0, "It depends on the ghost it copies.": 2})
         self.score()
-        os.remove(os.path.join(self.runs, "grades-1.json"))
+        self.assertFalse(os.path.exists(os.path.join(self.runs, "grades-1.json")))
         self.assertEqual(len(support.read_json(self.cache)), 3)
         self.assertIn("75.0%", self.score())
 
     def test_an_answer_with_no_grade_stops_the_count(self):
         self.grade({"It stops a hunt from starting.": 2})
-        with self.assertRaises(SystemExit) as stopped:
-            self.score()
-        self.assertIn("3 answers have no grade yet", str(stopped.exception))
+        self.assertIn("3 answers have no grade yet", self.stopped())
+
+    def stopped(self, *more):
+        """What score.py says when it cannot add up; it has to exit 2, not 1."""
+        said = io.StringIO()
+        with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(said):
+            self.score(*more)
+        self.assertEqual(stopped.exception.code, 2)
+        return said.getvalue()
+
+    def test_missing_recorded_answers_stop_the_count(self):
+        self.grade({"It stops a hunt from starting.": 2, "It ends a hunt.": 0, "It depends on the ghost it copies.": 2})
+        os.remove(os.path.join(self.runs, "results.jsonl"))
+        self.assertIn("are not there", self.stopped())
+
+    def test_a_key_changed_since_the_packet_stops_the_count(self):
+        self.grade({"It stops a hunt from starting.": 2, "It ends a hunt.": 0, "It depends on the ghost it copies.": 2})
+        changed = os.path.join(self.runs, "key.json")
+        entries = [{"id": qid, "turns": turns} for qid, turns in grades.load_key().items()]
+        entries[0]["turns"] = [dict(entries[0]["turns"][0], reference="A new reference.")]
+        support.write_json(changed, entries)
+        self.assertIn("Run packet.py again", self.stopped("--key", changed))
+
+    def test_a_cached_grade_that_is_not_usable_stops_the_count(self):
+        self.grade({"It stops a hunt from starting.": 2, "It ends a hunt.": 0, "It depends on the ghost it copies.": 2})
+        self.score()
+        entries = support.read_json(self.cache)
+        entries[sorted(entries)[0]] = {"score": 2, "false_claim": True}
+        support.write_json(self.cache, entries)
+        self.assertIn("not a usable grade", self.stopped())
+
+    def test_a_grades_file_that_is_not_json_stops_the_count(self):
+        with open(os.path.join(self.runs, "grades-1.json"), "w", encoding="utf-8") as file:
+            file.write("oops")
+        self.assertIn("is not valid JSON", self.stopped())
 
     def test_a_score_below_the_floor_exits_with_an_error(self):
         self.grade({"It stops a hunt from starting.": 2, "It ends a hunt.": 0, "It depends on the ghost it copies.": 2})
-        with self.assertRaises(SystemExit):
+        with self.assertRaises(SystemExit) as stopped:
             self.score("--at-least", "80")
+        self.assertNotEqual(stopped.exception.code, 2)
         self.score("--at-least", "70")
 
 

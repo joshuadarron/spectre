@@ -50,26 +50,41 @@ def read_json(path):
 
 
 def graded_runs(folder, tags, model="gemma"):
-    """Writes mapping.json and a grade cache for already graded runs, and returns the cache path.
+    """Writes what the gate reads for already graded runs of one model. See `graded`."""
+    return graded(folder, {model: tags})
 
-    `tags` is {tag: [run, run, ...]}, each run {turn name: grade}, where a
-    grade is a score, a (score, has a false claim) pair, or None for an answer
-    nobody graded. 'm01.2' names the second turn of m01.
+
+def graded(folder, models):
+    """Writes results.jsonl, key.json, mapping.json and a grade cache for
+    already graded runs, and returns the cache path.
+
+    `models` is {model: {tag: [run, run, ...]}}, each run {turn name: grade},
+    where a grade is a score, a (score, has a false claim) pair, or None for
+    an answer nobody graded. 'm01.2' names the second turn of m01.
     """
-    mapping = {}
-    cache = {}
-    for tag, runs in tags.items():
-        for number, run in enumerate(runs, start=1):
-            for name, grade in run.items():
-                qid, _, turn = name.partition(".")
-                score, false = grade if isinstance(grade, tuple) else (grade, False)
-                key = grades.cache_key({"question": name}, "answer scored %s, false claim %s" % (score, false))
-                mapping["a%04d" % len(mapping)] = {"tag": tag, "model": model, "run": number, "id": qid, "turn": int(turn or 1) - 1, "cache": key}
-                if score is not None:
-                    cache[key] = {"score": score, "false_claim": false, "declined": False, "why": ""}
-    write_json(os.path.join(folder, "mapping.json"), mapping)
+    names = sorted({name for tags in models.values() for runs in tags.values() for run in runs for name in run})
+    key = {}
+    for name in names:
+        key.setdefault(name.partition(".")[0], []).append({"question": name})
+    records = []
+    marks = {}
+    for model, tags in models.items():
+        for tag, runs in tags.items():
+            for number, run in enumerate(runs, start=1):
+                for qid in sorted({name.partition(".")[0] for name in run}):
+                    answers = []
+                    for entry in key[qid]:
+                        grade = run[entry["question"]]
+                        score, false = grade if isinstance(grade, tuple) else (grade, False)
+                        answers.append("answer scored %s, false claim %s" % (score, false))
+                        if score is not None:
+                            marks[grades.cache_key(entry, answers[-1])] = {"score": score, "false_claim": false, "declined": False, "why": ""}
+                    records.append(record(tag, number, qid, answers, model))
+    write_results(os.path.join(folder, "results.jsonl"), records)
+    write_json(os.path.join(folder, "key.json"), [{"id": qid, "turns": turns} for qid, turns in key.items()])
+    write_json(os.path.join(folder, "mapping.json"), grades.mapping_of(grades.rows(records, key)))
     cache_path = os.path.join(folder, "grade-cache.json")
-    write_json(cache_path, cache)
+    write_json(cache_path, marks)
     return cache_path
 
 
