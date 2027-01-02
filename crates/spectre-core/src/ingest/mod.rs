@@ -1,10 +1,13 @@
 //! Source Manager: importing, updating and removing knowledge sources.
 
+pub mod check;
 pub mod distil;
+pub mod mutate;
 pub mod files;
 pub mod html;
 pub mod mediawiki;
 pub mod steam;
+pub mod vet;
 pub mod youtube;
 
 use std::path::{Path, PathBuf};

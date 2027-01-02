@@ -395,7 +395,7 @@ async fn main() -> Result<()> {
                         report,
                     )
                     .await?;
-                    let checked = ingest::distil::check_with(
+                    let checked = ingest::check::check_with(
                         &kb,
                         &profile.name,
                         &mut document,

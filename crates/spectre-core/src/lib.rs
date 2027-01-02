@@ -25,6 +25,8 @@ pub mod game;
 pub mod identify;
 pub mod ingest;
 pub mod kb;
+pub mod ledger;
+pub mod names;
 pub mod ollama;
 pub mod paths;
 pub mod process;

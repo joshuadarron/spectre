@@ -61,6 +61,12 @@ pub fn telemetry_outbox_file() -> Result<PathBuf> {
     Ok(data_dir()?.join("outbox.sqlite"))
 }
 
+/// The knowledge pipeline's own records: every call to a remote model and
+/// what was decided about each note (see `ledger`).
+pub fn pipeline_file() -> Result<PathBuf> {
+    Ok(data_dir()?.join("pipeline.sqlite"))
+}
+
 /// A record of how each question was handled (see `trace`).
 pub fn traces_dir() -> Result<PathBuf> {
     subdir("traces")
