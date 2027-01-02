@@ -387,7 +387,7 @@
       <h1 style="margin-top:16px">Ask out loud. <em>Get the answer without leaving the game.</em></h1>
       <p class="lead">Hold a key, say what you're stuck on, and SPECTRE answers in a small overlay in the corner of your screen, then tells you what to try next. The AI runs on your PC and your voice recordings stay there: no account, no subscription. If you agree on first run, your questions, the answers and usage data are sent to help improve the assistant. <a href="privacy.html">See what is sent</a>. One installer sets everything up.</p>
       <div class="cta">
-        <a class="btn primary" data-download data-ph-capture-attribute-download-location="hero" href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">
+        <a class="btn primary" data-download data-ph-capture-attribute-download-location="hero" href="https://github.com/joshuadarron/spectre/releases/latest/download/spectre-installer.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
           Download for Windows
         </a>
@@ -502,7 +502,7 @@
       <ol class="steps">
         <li>
           <h3>Download and run the installer</h3>
-          <p><a data-download data-ph-capture-attribute-download-location="install-step" href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">SPECTRE-setup.exe</a> installs for your user account only and needs no administrator rights. Leave <b>Run SPECTRE</b> ticked on the last screen.</p>
+          <p><a data-download data-ph-capture-attribute-download-location="install-step" href="https://github.com/joshuadarron/spectre/releases/latest/download/spectre-installer.exe">spectre-installer.exe</a> installs for your user account only and needs no administrator rights. Leave <b>Run SPECTRE</b> ticked on the last screen.</p>
           <p class="note">The installer isn't code-signed yet, so Windows may show "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>.</p>
         </li>
         <li>
@@ -519,7 +519,7 @@
         <div class="card">
           <h3>Download</h3>
           <p data-release>Latest release for Windows, 64-bit.</p>
-          <a class="btn primary" data-download data-ph-capture-attribute-download-location="install-card" href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe">Download installer</a>
+          <a class="btn primary" data-download data-ph-capture-attribute-download-location="install-card" href="https://github.com/joshuadarron/spectre/releases/latest/download/spectre-installer.exe">Download installer</a>
           <p class="hash" data-hash hidden></p>
           <p style="margin-top:12px;font-size:0.9rem"><a href="https://github.com/joshuadarron/spectre/releases">All releases and checksums</a></p>
         </div>
@@ -621,7 +621,7 @@
       const response = await fetch("https://api.github.com/repos/joshuadarron/spectre/releases/latest");
       if (!response.ok) return;
       const release = await response.json();
-      const installer = release.assets.find((asset) => asset.name === "SPECTRE-setup.exe");
+      const installer = release.assets.find((asset) => asset.name === "spectre-installer.exe");
       if (!installer) return;
       const megabytes = (installer.size / 1048576).toFixed(1);
       const date = new Date(release.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });

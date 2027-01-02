@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
     "test": "vitest run",
-    "bundle": "tauri build --config src-tauri/tauri.bundle.conf.json"
+    "bundle": "tauri build --config src-tauri/tauri.bundle.conf.json && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/name-installer.ps1"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

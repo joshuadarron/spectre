@@ -9,7 +9,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/joshuadarron/spectre/releases/latest/download/SPECTRE-setup.exe"><img src="https://img.shields.io/badge/Install_for_Windows-b6ff3c?style=for-the-badge&logo=windows11&logoColor=14180a&labelColor=b6ff3c" alt="Install SPECTRE for Windows"></a>&nbsp;
+  <a href="https://github.com/joshuadarron/spectre/releases/latest/download/spectre-installer.exe"><img src="https://img.shields.io/badge/Install_for_Windows-b6ff3c?style=for-the-badge&logo=windows11&logoColor=14180a&labelColor=b6ff3c" alt="Install SPECTRE for Windows"></a>&nbsp;
   <a href="https://joshuadarron.github.io/spectre/"><img src="https://img.shields.io/badge/Landing_page-8b5cf6?style=for-the-badge" alt="SPECTRE landing page"></a>
 </p>
 
@@ -71,7 +71,7 @@ The full specification is in [SPECTRE_SPEC.md](SPECTRE_SPEC.md).
 
 The installer for Windows is on the [landing page](https://joshuadarron.github.io/spectre/)
 and under [Releases](https://github.com/joshuadarron/spectre/releases/latest). Nothing else
-needs installing: run `SPECTRE-setup.exe` and SPECTRE opens and sets itself up. If the
+needs installing: run `spectre-installer.exe` and SPECTRE opens and sets itself up. If the
 computer has no [Ollama](https://ollama.com), setup downloads its own copy into
 `%APPDATA%\spectre\ollama` and runs it only while SPECTRE is running: that copy ends
 when SPECTRE does, however SPECTRE ends. The download is checked against a pinned
