@@ -210,6 +210,10 @@ spectre-kb remove 12
 spectre-kb ask "what does the deogen do"         # the same pipeline as the overlay
 spectre-kb search "revenant speed"               # retrieval only, no model
 spectre-kb table                                 # the ghost/evidence table
+spectre-kb add https://www.youtube.com/watch?v=... --notes --claude
+spectre-kb calls                                 # what was sent to Claude, and the cost
+spectre-kb held                                  # notes that were not stored, and why
+spectre-kb check-test --claude                   # how often the check stops a wrong note
 ```
 
 Supported sources: MediaWiki and Fandom wikis (whole site, through the API),
@@ -221,6 +225,66 @@ Each source keeps its original address, title, authority, category, game
 version, publication date (for wikis, the last edit) and retrieval date. The
 same content is never stored twice, and syncing a wiki only re-reads pages
 whose revision changed and removes pages that were deleted.
+
+### Notes from videos and threads
+
+A video transcript or a forum thread is mostly talk. `add --notes` keeps the
+advice and facts in it as short notes, and nothing of the original but its
+address.
+
+- `spectre-kb add <address> --notes --claude` has Claude write the notes and
+  then checks every one. Checks in code come first (a known topic, no copied
+  wording, no game name the wiki does not have, nothing written as an
+  instruction). Each note that passes is then set against the wiki pages of
+  the names it mentions and the closest other passages from the wiki and the
+  developer's patch notes. Only a note those passages back up, or advice
+  they say nothing on, is stored. A note they contradict, one whose pages
+  could not be read, and one the check gave no answer on are all held.
+- **`--claude` sends the source's title and text to Anthropic, and the wiki
+  and patch note passages each note is checked against. It sends nothing
+  about the player:**
+  no questions, no settings, no install id. The address must be a web
+  address, so a file on your computer is never sent. A video's channel name
+  is left off the title before it is sent. It needs `ant auth login` or
+  `ANTHROPIC_API_KEY`.
+- Without `--claude` a local Ollama model writes the notes. They are not
+  checked against the wiki, so they cannot be stored: the command only runs
+  with `--dry-run`, which shows the notes and the ones the checks in code
+  held.
+- `--dry-run` with `--claude` does everything but store the notes.
+- Every call to Claude is estimated before it is sent and refused if it
+  would pass a limit: `--limit-call`, `--limit-source` and `--limit-run`, in
+  tokens. A call that was already answered is not sent again, so adding the
+  same unchanged source twice costs nothing the second time. `--run <name>`
+  names the run in the call log; otherwise it is the time the run started.
+- `spectre-kb calls [--run <name>]` shows the call log: for each source and
+  in total, how many calls were sent, answered from an earlier reply, refused
+  by a limit or declined, the tokens in and out, the retries and the cost.
+  The cost uses `--in-price` and `--out-price`, in dollars for a million
+  tokens. The defaults (4 and 20) are the list price of the default model
+  when this was written, so check them.
+- `spectre-kb held [<address>]` shows the notes that were not stored, newest
+  first: which stage held each, its state, the reason, and the wiki passages
+  that were read.
+- `spectre-kb check-test --claude` (or `--model <an Ollama model>`) measures
+  the check. It takes the notes already stored, makes wrong versions of them
+  in code (another ghost's name, a different number, the claim turned round)
+  and puts both through the check with that judge. It prints how many wrong
+  notes were stopped, by kind, how many stored notes were stopped that
+  should not have been, and the wrong notes that got through. A swapped name
+  can still be true, so those are scored apart and worth reading by hand.
+  Nothing is stored. `--limit N` uses only the first N notes. With `--claude`
+  the stored notes and the wiki and patch note passages they are checked
+  against are sent to Anthropic. Notes taken from your own files, or filed
+  under your own authority, are left out of what is sent, and the command
+  says how many sources it left out. With `--model` nothing leaves your
+  computer.
+
+The call log and the decisions are kept in `pipeline.sqlite`, in the data
+folder. It holds the text Claude returned for each call, every held note
+with its reason, and the history of calls and what they cost. You can delete
+it at any time. You then lose the list of held notes and the call history,
+and calls already answered are sent again.
 
 ### How answers stay grounded
 
@@ -315,7 +379,10 @@ sharing switch on the Privacy tab does.
 - Speech recognition, search and the language model run on your computer.
   Questions are answered by Ollama on `127.0.0.1`, not by a cloud model.
 - The network is used to download models, to fetch the sources you choose to
-  import and, if you agreed, to send the data described below.
+  import and, if you agreed, to send the data described below. The
+  `spectre-kb` tool also sends text to Anthropic when you run it with
+  `--claude`, and only then (see
+  [Notes from videos and threads](#notes-from-videos-and-threads)).
 
 ### What is sent, with your agreement
 
@@ -340,8 +407,9 @@ details, including what the website collects and how to ask for your data to
 be deleted.
 
 Data lives in `%APPDATA%\spectre`: `settings.json`, `kb\<game>.sqlite`,
-`models\`, `install-id` (your random install id) and `outbox.sqlite` (anything
-waiting to be sent). The queue holds at most 10,000 items or 25 MB for each of the
+`models\`, `install-id` (your random install id), `outbox.sqlite` (anything
+waiting to be sent) and, if you used `spectre-kb add --notes --claude`,
+`pipeline.sqlite` (the calls made to Claude and their replies). The queue holds at most 10,000 items or 25 MB for each of the
 two services (20,000 items or 50 MB in all) and drops the oldest beyond
 that. `spectre-kb telemetry status` shows whether sharing is on,
 your install id and how much is queued.

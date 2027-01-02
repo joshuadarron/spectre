@@ -406,10 +406,15 @@ pub fn game_terms(kb: &KnowledgeBase) -> Result<Vec<String>> {
     Ok(terms)
 }
 
+/// Tokens a model on this computer may write for one part of a source.
+const LOCAL_NOTES_TOKENS: u32 = 900;
+
 /// One source as notes, written by a model on this computer: the advice,
 /// strategies and facts in it, in a few plain sentences each, and none of
 /// its own wording. For videos and forum threads, whose text is long, loose
-/// and not ours to keep. Nothing is stored.
+/// and not ours to keep. Nothing is stored, and nothing may be: these notes
+/// pass the checks in code (see [`vet`]) but are not checked against the
+/// wiki. The notes the checks held come back with their reasons.
 ///
 /// `progress` is told how many parts are done out of how many.
 pub async fn read_as_notes(
@@ -417,12 +422,30 @@ pub async fn read_as_notes(
     ollama: &crate::ollama::Ollama,
     model: &str,
     terms: &[String],
+    names: &crate::names::Names,
     target: &str,
     options: &AddOptions,
     progress: impl FnMut(usize, usize),
-) -> Result<Document> {
+) -> Result<distil::Taken> {
+    use crate::ollama::ChatMessage;
+
     let read = read(profile, target, options).await?;
-    distil::notes(ollama, model, &profile.name, terms, read, progress).await
+    distil::notes_with(
+        &profile.name,
+        terms,
+        names,
+        read,
+        distil::PART_CHARS,
+        |system, user| async move {
+            let messages = [ChatMessage::system(system), ChatMessage::user(user)];
+            Ok(ollama
+                .write(model, &messages, LOCAL_NOTES_TOKENS)
+                .await?
+                .text)
+        },
+        progress,
+    )
+    .await
 }
 
 /// Adds a note typed by the user.

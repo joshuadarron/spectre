@@ -3,6 +3,7 @@
 use std::io::Write;
 
 mod claude;
+mod notes;
 
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
@@ -44,19 +45,30 @@ enum Command {
         #[arg(long)]
         notes: bool,
         /// With --notes: have Claude take the notes and check each against
-        /// the wiki, dropping the ones the wiki contradicts. Sends the
-        /// source's text to Anthropic, and needs `ant auth login` or
+        /// the wiki. Only notes the wiki backs up, and advice it says
+        /// nothing on, are stored; the rest are held and written down (see
+        /// `held`). Sends the source's title and text to Anthropic, so the
+        /// target must be a web address, and needs `ant auth login` or
         /// ANTHROPIC_API_KEY. Without this, a local Ollama model takes the
-        /// notes and nothing is checked.
+        /// notes, nothing is checked, and nothing can be stored: add
+        /// --dry-run to look at them.
         #[arg(long)]
         claude: bool,
         /// With --notes: the model that takes the notes, instead of the
         /// chat model in settings (or of Claude's default with --claude).
         #[arg(long)]
         model: Option<String>,
-        /// With --notes: show the notes without storing anything.
+        /// With --notes: show the notes without storing anything. With
+        /// --claude the calls and what was decided about each note are
+        /// still written down.
         #[arg(long = "dry-run")]
         dry_run: bool,
+        /// With --claude: how many characters of the source Claude is given
+        /// at once. At least 1000.
+        #[arg(long = "part-chars")]
+        part_chars: Option<usize>,
+        #[command(flatten)]
+        spend: Spend,
         #[command(flatten)]
         meta: Meta,
     },
@@ -97,6 +109,50 @@ enum Command {
     },
     /// Show the identification table read from the wiki.
     Table,
+    /// Show the calls made to Claude: per source and in total, how many were
+    /// sent, answered from an earlier reply, stopped by a limit or declined,
+    /// the tokens used, and what they cost.
+    Calls {
+        /// Only the calls of this run.
+        #[arg(long)]
+        run: Option<String>,
+        /// Dollars for a million tokens sent. The default is the list price
+        /// of the default model when this was written: check it.
+        #[arg(long = "in-price", default_value_t = 4.0)]
+        in_price: f64,
+        /// Dollars for a million tokens written. The default is the list
+        /// price of the default model when this was written: check it.
+        #[arg(long = "out-price", default_value_t = 20.0)]
+        out_price: f64,
+    },
+    /// Show the notes that were not stored, newest first, with the stage
+    /// that held each, the reason, and what was read to decide.
+    Held {
+        /// Only the notes from this address.
+        source: Option<String>,
+    },
+    /// Measure how often the wiki check stops a wrong note. Wrong versions
+    /// of the stored notes are made in code (a swapped ghost name, a changed
+    /// number, a claim turned round) and put through the check along with
+    /// the notes as they are. Nothing is stored.
+    #[command(name = "check-test")]
+    CheckTest {
+        /// Test Claude as the judge. Sends the stored notes and the wiki
+        /// and patch note passages they are checked against to Anthropic.
+        /// Notes taken from your own files are left out. All of this
+        /// command's calls count as one source for --limit-source.
+        #[arg(long)]
+        claude: bool,
+        /// The Ollama model to test as the judge, or with --claude the
+        /// Claude model.
+        #[arg(long)]
+        model: Option<String>,
+        /// Use at most this many stored notes.
+        #[arg(long)]
+        limit: Option<usize>,
+        #[command(flatten)]
+        spend: Spend,
+    },
     /// Re-embed everything after changing the embedding model.
     Reindex,
     /// Build or look at a knowledge pack: a ready-made knowledge base that
@@ -135,6 +191,37 @@ enum TelemetryCommand {
     /// Show whether sharing is on, this install's id, where this build can
     /// send to, and how much is waiting to be sent.
     Status,
+}
+
+/// What a run that calls Claude is named and may spend.
+#[derive(Args)]
+struct Spend {
+    /// With --claude: the name of this run in the call log. Defaults to the
+    /// time it started.
+    #[arg(long)]
+    run: Option<String>,
+    /// With --claude: the most tokens, in and out, one call may use.
+    #[arg(long = "limit-call")]
+    limit_call: Option<u64>,
+    /// With --claude: the most tokens one source may use in this run.
+    #[arg(long = "limit-source")]
+    limit_source: Option<u64>,
+    /// With --claude: the most tokens this run may use.
+    #[arg(long = "limit-run")]
+    limit_run: Option<u64>,
+}
+
+impl Spend {
+    fn is_given(&self) -> bool {
+        self.run.is_some()
+            || self.limit_call.is_some()
+            || self.limit_source.is_some()
+            || self.limit_run.is_some()
+    }
+
+    fn limits(&self) -> spectre_core::ledger::Limits {
+        notes::limits(self.limit_call, self.limit_source, self.limit_run)
+    }
 }
 
 #[derive(Args)]
@@ -367,88 +454,71 @@ async fn main() -> Result<()> {
             claude,
             model,
             dry_run,
+            part_chars,
+            spend,
             meta,
         } => {
             let kb = open_kb(&settings, &profile)?;
             if !notes && (claude || dry_run || model.is_some()) {
                 bail!("--claude, --model and --dry-run go with --notes");
             }
-            let (document, outcome) = if notes {
-                let options: AddOptions = meta.into();
-                let report = |done: usize, total: usize| {
-                    eprint!("\rtaking notes: part {done} of {total}");
-                    if done == total {
-                        eprintln!();
-                    }
+            if !claude && (part_chars.is_some() || spend.is_given()) {
+                bail!("--part-chars, --run and the --limit flags go with --notes --claude");
+            }
+            let part_chars = notes::part_chars(part_chars)?;
+            let stored = if !notes {
+                Some(ingest::add(&kb, &profile, &target, &meta.into()).await?)
+            } else if claude {
+                let how = notes::ClaudeRun {
+                    model: model.unwrap_or_else(|| claude::DEFAULT_MODEL.to_string()),
+                    limits: spend.limits(),
+                    run: notes::run_id(spend.run),
+                    part_chars,
+                    dry_run,
                 };
-                let document = if claude {
-                    let client = claude::client()?;
-                    let model = model.unwrap_or_else(|| claude::DEFAULT_MODEL.to_string());
-                    let terms = ingest::game_terms(&kb)?;
-                    let read = ingest::read(&profile, &target, &options).await?;
-                    let mut document = ingest::distil::notes_with(
-                        &profile.name,
-                        &terms,
-                        read,
-                        claude::PART_CHARS,
-                        |system, user| claude::write(&client, &model, system, user),
-                        report,
-                    )
-                    .await?;
-                    let checked = ingest::check::check_with(
-                        &kb,
-                        &profile.name,
-                        &mut document,
-                        |system, user| claude::write(&client, &model, system, user),
-                        |done, total| {
-                            eprint!("\rchecking against the wiki: {done} of {total}");
-                            if done == total {
-                                eprintln!();
-                            }
-                        },
-                    )
-                    .await?;
-                    eprintln!(
-                        "{} notes backed by the wiki, {} it says nothing about, {} dropped",
-                        checked.supported,
-                        checked.unverified,
-                        checked.dropped.len()
-                    );
-                    for dropped in &checked.dropped {
-                        eprintln!("  dropped: {} ({})", dropped.note, dropped.reason);
-                    }
-                    document
-                } else {
-                    let ollama = Ollama::new(&settings.ollama_url)?;
-                    let model = model.unwrap_or_else(|| settings.chat_model.clone());
-                    ingest::read_as_notes(
-                        &profile,
-                        &ollama,
-                        &model,
-                        &ingest::game_terms(&kb)?,
-                        &target,
-                        &options,
-                        report,
-                    )
-                    .await?
-                };
-                if dry_run {
-                    println!("{}\n", document.title);
-                    for section in &document.sections {
-                        println!("{}\n{}\n", section.heading, section.text);
-                    }
-                    return Ok(());
-                }
-                ingest::store_notes(&kb, &options, document).await?
+                notes::add_with_claude(&kb, &profile, &target, &meta.into(), how).await?
             } else {
-                ingest::add(&kb, &profile, &target, &meta.into()).await?
+                notes::local_notes_need_a_dry_run(dry_run)?;
+                let ollama = Ollama::new(&settings.ollama_url)?;
+                let model = model.unwrap_or_else(|| settings.chat_model.clone());
+                notes::show_local_notes(&kb, &profile, &ollama, &model, &target, &meta.into())
+                    .await?;
+                None
             };
-            println!(
-                "{} [{}]: {}",
-                document.title,
-                document.kind,
-                describe(&outcome)
-            );
+            if let Some((document, outcome)) = stored {
+                println!(
+                    "{} [{}]: {}",
+                    document.title,
+                    document.kind,
+                    describe(&outcome)
+                );
+            }
+        }
+        Command::Calls {
+            run,
+            in_price,
+            out_price,
+        } => notes::show_calls(run.as_deref(), in_price, out_price)?,
+        Command::Held { source } => notes::show_held(source.as_deref())?,
+        Command::CheckTest {
+            claude,
+            model,
+            limit,
+            spend,
+        } => {
+            let judge = notes::choose_judge(claude, model)?;
+            if !claude && spend.is_given() {
+                bail!("--run and the --limit flags go with --claude");
+            }
+            let kb = open_kb(&settings, &profile)?;
+            let how = notes::TestRun {
+                judge,
+                limit,
+                limits: spend.limits(),
+                run: notes::run_id(spend.run),
+                ollama_url: settings.ollama_url.clone(),
+            };
+            notes::check_test(&kb, &profile, how).await?;
         }
         Command::Note { text, meta } => {
             let kb = open_kb(&settings, &profile)?;
@@ -641,4 +711,73 @@ async fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn the_command_line_is_well_formed() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn the_limit_flags_reach_the_limits() {
+        let cli = Cli::parse_from([
+            "spectre-kb",
+            "add",
+            "https://example.com/guide",
+            "--notes",
+            "--claude",
+            "--limit-call",
+            "50000",
+            "--limit-run",
+            "900000",
+            "--run",
+            "monday",
+        ]);
+        let Command::Add { spend, .. } = cli.command else {
+            panic!("not the add command");
+        };
+        assert!(spend.is_given());
+        let default = spectre_core::ledger::Limits::default();
+        let limits = spend.limits();
+        assert_eq!(limits.per_call, 50_000);
+        assert_eq!(limits.per_source, default.per_source);
+        assert_eq!(limits.per_run, 900_000);
+        assert_eq!(notes::run_id(spend.run), "monday");
+    }
+
+    #[test]
+    fn the_new_commands_are_read() {
+        let cli = Cli::parse_from(["spectre-kb", "calls", "--run", "monday", "--out-price", "25"]);
+        let Command::Calls {
+            run,
+            in_price,
+            out_price,
+        } = cli.command
+        else {
+            panic!("not the calls command");
+        };
+        assert_eq!(run.as_deref(), Some("monday"));
+        assert_eq!((in_price, out_price), (4.0, 25.0));
+
+        let cli = Cli::parse_from(["spectre-kb", "held", "https://example.com/guide"]);
+        assert!(matches!(cli.command, Command::Held { source: Some(_) }));
+
+        let cli = Cli::parse_from(["spectre-kb", "check-test", "--model", "gemma", "--limit", "5"]);
+        let Command::CheckTest {
+            claude,
+            model,
+            limit,
+            spend,
+        } = cli.command
+        else {
+            panic!("not the check-test command");
+        };
+        assert!(!claude && !spend.is_given());
+        assert_eq!((model.as_deref(), limit), (Some("gemma"), Some(5)));
+    }
 }
