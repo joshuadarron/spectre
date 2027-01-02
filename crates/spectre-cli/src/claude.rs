@@ -161,13 +161,15 @@ fn request(model: &str, system: String, user: String) -> MessageCreateParams {
 
 /// Whether the model that answered is the one asked for. The API may answer
 /// to a short name with the same model's dated name
-/// (`claude-x` as `claude-x-20270101`); anything else is another model.
+/// (`claude-x` as `claude-x-20270101`, a date of eight digits); anything else
+/// is another model, and so is a name that only goes on with a version
+/// number (`claude-x-5` answered by `claude-x-5-6`).
 fn same_model(asked: &str, answered: &str) -> bool {
     answered == asked
         || answered
             .strip_prefix(asked)
             .and_then(|rest| rest.strip_prefix('-'))
-            .is_some_and(|date| !date.is_empty() && date.bytes().all(|b| b.is_ascii_digit()))
+            .is_some_and(|date| date.len() == 8 && date.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Says why a reply may not be used, and how that is written down. Only a
@@ -857,6 +859,9 @@ mod tests {
         assert!(same_model("claude-x-1", "claude-x-1"));
         assert!(same_model("claude-x-1", "claude-x-1-20270101"));
         assert!(!same_model("claude-x-1", "claude-x-10"));
+        assert!(!same_model("claude-opus-5", "claude-opus-5-6"));
+        assert!(!same_model("claude-x-1", "claude-x-1-2027010"));
+        assert!(!same_model("claude-x-1", "claude-x-1-202701011"));
         assert!(!same_model("claude-x-1", "claude-x-1-"));
         assert!(!same_model("claude-x-1", "claude-x-1-mini"));
         assert!(!same_model("claude-x-1", "claude-x"));
