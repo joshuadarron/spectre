@@ -491,12 +491,21 @@ impl KnowledgeBase {
     pub async fn query_vector(&self, text: &str) -> Result<Vec<f32>> {
         self.check_embedding_model()?;
         let (_, query_prefix) = embedding_prefixes(&self.embedding_model);
-        Ok(self
+        let vector = self
             .ollama
             .embed(&self.embedding_model, &[format!("{query_prefix}{text}")])
             .await?
             .pop()
-            .unwrap_or_default())
+            .unwrap_or_default();
+        // An empty vector is close to nothing, and a lookup with it would
+        // read as "the wiki has no such passage".
+        if vector.is_empty() {
+            bail!(
+                "the embedding model '{}' gave no vector for the text",
+                self.embedding_model
+            );
+        }
+        Ok(vector)
     }
 
     /// The passages of the wiki page (or developer's page) titled `title`
@@ -1178,8 +1187,26 @@ mod tests {
             &reference("file:///jinn.txt", "Jinn", "user", &[("Jinn", "My own Jinn notes.")]),
             &[&[1.0, 0.0]],
         );
+        // Notes stored with the wiki's authority are still notes.
+        let mut trusted = reference("https://video/2", "Jinn", "wiki", &[("Ghosts", "A Jinn is slow.")]);
+        trusted.kind = crate::ingest::distil::KIND.into();
+        kb.seed_at(&trusted, &[&[1.0, 0.0]]);
         assert!(kb.page_passages("Jinn", &[1.0, 0.0], 2).unwrap().is_empty());
         assert!(kb.reference_passages(&[1.0, 0.0], 4, &[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_vector_of_another_length_finds_no_reference_passage() {
+        let kb = TempKb::new("model-a");
+        kb.seed_at(
+            &reference("https://wiki/Jinn", "Jinn", "wiki", &[("Speed", "A Jinn is fast.")]),
+            &[&[1.0, 0.0]],
+        );
+        for vector in [&[][..], &[1.0, 0.0, 0.0][..], &[f32::NAN, 0.0][..]] {
+            assert!(kb.page_passages("Jinn", vector, 2).unwrap().is_empty());
+            assert!(kb.reference_passages(vector, 4, &[]).unwrap().is_empty());
+        }
+        assert_eq!(kb.page_passages("Jinn", &[1.0, 0.0], 2).unwrap().len(), 1);
     }
 
     #[test]

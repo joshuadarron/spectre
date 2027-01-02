@@ -730,7 +730,10 @@ impl Store {
     /// With `title`, only the chunks of the sources with that title, in any
     /// letter case: the passages of one named page. Notes taken from videos
     /// and forum posts, and the player's own files, are never returned,
-    /// because this ranking is what notes are checked against.
+    /// because this ranking is what notes are checked against. That holds
+    /// for notes stored with the wiki's authority too: a source of the kind
+    /// "notes" is never a reference. A chunk whose vector cannot be compared
+    /// with `query` (another length, so another model) is left out as well.
     pub fn reference_ranking(
         &self,
         title: Option<&str>,
@@ -741,6 +744,7 @@ impl Store {
         let mut statement = conn.prepare(
             "SELECT c.id, c.embedding FROM chunks c JOIN sources s ON s.id = c.source_id
              WHERE s.authority IN ('wiki', 'official')
+               AND s.kind <> 'notes'
                AND (?1 IS NULL OR s.title = ?1 COLLATE NOCASE)",
         )?;
         let mut rows = statement.query([title])?;
@@ -748,7 +752,10 @@ impl Store {
         while let Some(row) = rows.next()? {
             let id: i64 = row.get(0)?;
             let blob = row.get_ref(1)?.as_blob()?;
-            scored.push((dot(query, blob), id));
+            let score = dot(query, blob);
+            if score.is_finite() {
+                scored.push((score, id));
+            }
         }
         // Ties broken by id so the passages read are the same run to run.
         scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));

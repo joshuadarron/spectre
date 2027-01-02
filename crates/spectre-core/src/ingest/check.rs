@@ -195,6 +195,30 @@ fn numbers_of_note(note: &str, found: &[Found]) -> Vec<String> {
     numbers(&outside)
 }
 
+/// Whether a note gives an amount in words ("three minutes", "twice as
+/// fast"), outside the names it mentions. Used only to tell a mechanic from
+/// advice: "A Spirit cannot hunt until three minutes after Incense" states
+/// a number as much as "3 minutes" does. "One" is left out, being mostly a
+/// pronoun.
+fn has_number_word(note: &str, found: &[Found]) -> bool {
+    const WORDS: &[&str] = &[
+        "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+        "twelve", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+        "hundred", "half", "twice", "double",
+    ];
+    let mut at = 0;
+    let mut outside: Vec<&str> = Vec::new();
+    for mention in found {
+        outside.push(&note[at..mention.start]);
+        at = mention.end;
+    }
+    outside.push(&note[at..]);
+    outside
+        .iter()
+        .flat_map(|part| part.split(|c: char| !c.is_alphabetic()))
+        .any(|word| WORDS.iter().any(|number| word.eq_ignore_ascii_case(number)))
+}
+
 /// A passage's page and section, as it is shown to the judge and recorded.
 fn label(hit: &Hit) -> String {
     if hit.section.trim().is_empty() {
@@ -318,7 +342,8 @@ fn verdict_for(verdicts: &[(usize, State, String)], number: usize) -> (State, St
 
 /// Checks a document of notes against what the knowledge base holds from
 /// the wiki and the developer, and leaves in the document only the notes
-/// that ship: the supported ones, and advice the passages are silent on.
+/// that ship: the supported ones, and advice that passages were read for
+/// and are silent on.
 ///
 /// `write` is given the instructions and one batch of notes with their
 /// passages, and returns the judge's reply. Every note comes back in
@@ -390,7 +415,7 @@ where
                 Ok(reply) => verdict_for(&read_verdicts(reply), position + 1),
                 Err(error) => (
                     State::NotChecked,
-                    format!("the judge could not be asked: {error}"),
+                    format!("the judge could not be asked: {error:#}"),
                 ),
             });
         }
@@ -410,7 +435,9 @@ where
         }
         let ships = match state {
             State::Supported => true,
-            State::Silent => !entry.mechanic,
+            // Silent on nothing is not a check: with no passage read, the
+            // note is held whatever it is about.
+            State::Silent => !entry.mechanic && !entry.passages.is_empty(),
             State::NotChecked | State::Contradicted | State::Conflicting => false,
         };
         if ships {
@@ -437,7 +464,7 @@ where
 
 /// Finds a note's passages and settles what needs no judge: a note about a
 /// name whose wiki page was not read is not checked, and a note about no
-/// name with nothing to read is one the passages are silent on.
+/// name with nothing to read is silent and held, since nothing was read.
 async fn settle_in_code<E, Vector>(
     kb: &KnowledgeBase,
     names: &Names,
@@ -454,8 +481,8 @@ where
     let found = names.find(&note);
     let subjects = subjects(&note, &found);
     let given = numbers_of_note(&note, &found);
-    let mechanic =
-        MECHANIC_TOPICS.contains(&topic.as_str()) || (!subjects.is_empty() && !given.is_empty());
+    let mechanic = MECHANIC_TOPICS.contains(&topic.as_str())
+        || (!subjects.is_empty() && (!given.is_empty() || has_number_word(&note, &found)));
     let mut entry = Entry {
         section,
         line: line.to_string(),
@@ -493,8 +520,8 @@ where
         return Ok(settled(entry, State::NotChecked, reason));
     }
     if entry.passages.is_empty() {
-        let reason = "the note names nothing in the game and there is no wiki or developer \
-                      passage to check it against"
+        let reason = "nothing was read to check this against: the note names nothing in the \
+                      game and no wiki or developer passage was found"
             .to_string();
         return Ok(settled(entry, State::Silent, reason));
     }
@@ -517,8 +544,6 @@ where
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
-
-    use anyhow::bail;
 
     use super::*;
     use crate::kb::testing::TempKb;
@@ -998,12 +1023,34 @@ mod tests {
         let mut document = notes(&[("Surviving hunts", &[advice]), ("Ghosts", &[mechanic])]);
         let (checked, asked) = check(&kb, &mut document, always("supported"));
         assert!(asked.is_empty());
+        // Nothing was read, so nothing ships, advice or not.
         for judged in &checked.judged {
             assert_eq!(judged.state, State::Silent);
-            assert!(judged.by_code && judged.passages.is_empty());
+            assert!(judged.by_code && judged.passages.is_empty() && !judged.ships);
+            assert!(judged.reason.contains("nothing was read"), "{}", judged.reason);
         }
-        assert!(checked.judged[0].ships);
-        assert!(!checked.judged[1].ships);
+        assert!(document.sections.is_empty());
+    }
+
+    #[test]
+    fn a_number_written_in_words_makes_a_mechanic() {
+        let names = names();
+        let worded = "A Spirit cannot hunt until three minutes after Incense is used.";
+        assert!(has_number_word(worded, &names.find(worded)));
+        assert!(has_number_word("It is Twice as fast.", &[]));
+        assert!(!has_number_word("Bring Incense and someone you trust.", &[]));
+        assert!(!has_number_word("No one often doubles back.", &[]));
+
+        let kb = TempKb::new("model-a");
+        wiki(&kb, "Spirit", "Abilities", "A Spirit is an ordinary ghost.", [0.9, 0.1]);
+        wiki(&kb, "Incense", "Use", "Incense stops a hunt from starting.", [0.8, 0.2]);
+        let advice = "Bring Incense when you think it is a Spirit and play with friends.";
+        let mut document = notes(&[("Loadout", &[worded, advice])]);
+        let (checked, asked) = check(&kb, &mut document, always("silent"));
+        // Words are not compared with the passages: no hint is made of them.
+        assert!(!asked[0].contains("Hint"));
+        assert!(!checked.judged[0].ships);
+        assert!(checked.judged[1].ships);
         assert_eq!(lines(&document), [format!("- {advice}")]);
     }
 
@@ -1035,10 +1082,14 @@ mod tests {
         let kb = TempKb::new("model-a");
         wiki(&kb, "Jinn", "Abilities", JINN_PAGE, [0.6, 0.8]);
         let mut document = notes(&[("Ghosts", &[REVERSED_JINN])]);
-        let (checked, asked) = check(&kb, &mut document, |_| bail!("over the limit for this run"));
+        let (checked, asked) = check(&kb, &mut document, |_| {
+            Err(anyhow::anyhow!("the per-run limit of 100 tokens").context("the call was refused"))
+        });
         assert_eq!(asked.len(), 1);
         assert_eq!(checked.judged[0].state, State::NotChecked);
-        assert!(checked.judged[0].reason.contains("over the limit"));
+        // The cause is in the reason, not only the outermost message.
+        assert!(checked.judged[0].reason.contains("the call was refused"));
+        assert!(checked.judged[0].reason.contains("per-run limit"));
         assert!(document.sections.is_empty());
     }
 }
