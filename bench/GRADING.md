@@ -42,6 +42,7 @@ A list of items, one per graded turn:
   scores 0. When `answerable` is true, declining scores 0.
 - `why`: the reason in a few words.
 
-Grade every answer. Grade the same words the same way each time: identical
-answers appear more than once and must get identical grades. Ignore source
-markers such as `[3]` and Markdown.
+Grade every answer, and copy each `aid` exactly as the packet gives it. Grade
+the same words the same way each time: an answer is in the packet once, and
+its grade is kept and used for every run that gave those words, now and
+later. Ignore source markers such as `[3]` and Markdown.
