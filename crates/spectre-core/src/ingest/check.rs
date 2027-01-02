@@ -1,4 +1,4 @@
-//! Checking notes against the game's wiki and the developer's patch notes.
+//! Checked notes against the game's wiki and the developer's patch notes.
 //!
 //! Notes come from videos and forum posts and may be wrong, out of date, or
 //! may credit one ghost with what another does. Each is set against
@@ -68,7 +68,7 @@ pub struct Judged {
 /// What checking a set of notes found: one entry per note, in the order the
 /// notes stood in the document.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Checking {
+pub struct Checked {
     pub judged: Vec<Judged>,
 }
 
@@ -347,17 +347,17 @@ fn verdict_for(verdicts: &[(usize, State, String)], number: usize) -> (State, St
 ///
 /// `write` is given the instructions and one batch of notes with their
 /// passages, and returns the judge's reply. Every note comes back in
-/// [`Checking`] with its state, the reason and what was read for it, whether
+/// [`Checked`] with its state, the reason and what was read for it, whether
 /// it ships or not. The document may be left with no notes at all; what to
 /// do then is the caller's decision.
-pub async fn check_notes<W, Reply>(
+pub async fn check_with<W, Reply>(
     kb: &KnowledgeBase,
     game: &str,
     names: &Names,
     document: &mut Document,
     write: W,
     progress: impl FnMut(usize, usize),
-) -> Result<Checking>
+) -> Result<Checked>
 where
     W: FnMut(String, String) -> Reply,
     Reply: Future<Output = Result<String>>,
@@ -374,70 +374,7 @@ where
     .await
 }
 
-/// A note the old check result lists as left out, with the reason.
-///
-/// Temporary, like [`Checked`] and [`check_with`]: the command line still
-/// calls the check by its old names. All three go away in the wiring task,
-/// which also gives [`check_notes`] and [`Checking`] these names back.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Dropped {
-    pub note: String,
-    pub reason: String,
-}
-
-/// The old shape of the check's result. Temporary: see [`Dropped`].
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Checked {
-    /// Notes that ship because a passage says the same.
-    pub supported: usize,
-    /// Notes that ship although the passages say nothing on them.
-    pub unverified: usize,
-    /// Every note that does not ship, whatever held it.
-    pub dropped: Vec<Dropped>,
-}
-
-/// The new result in the old shape. Only a note that ships is counted as
-/// kept; every other note is listed as dropped with its state and reason.
-fn in_the_old_shape(checking: Checking) -> Checked {
-    let mut checked = Checked::default();
-    for judged in checking.judged {
-        match (judged.ships, judged.state) {
-            (true, State::Supported) => checked.supported += 1,
-            (true, State::Silent) => checked.unverified += 1,
-            _ => checked.dropped.push(Dropped {
-                note: judged.note,
-                reason: format!("{}: {}", judged.state.as_str(), judged.reason),
-            }),
-        }
-    }
-    checked
-}
-
-/// [`check_notes`] under the old name and with the old arguments, so the
-/// command line compiles until it is rewired. Temporary: see [`Dropped`].
-///
-/// The old call hands over no names, so they are built here from the titles
-/// of the wiki pages the knowledge base holds ([`super::game_terms`]),
-/// without the game profile's hand-written aliases. The check is the new
-/// one and fails closed all the same: the document is left with only the
-/// notes that ship.
-pub async fn check_with<W, Reply>(
-    kb: &KnowledgeBase,
-    game: &str,
-    document: &mut Document,
-    write: W,
-    progress: impl FnMut(usize, usize),
-) -> Result<Checked>
-where
-    W: FnMut(String, String) -> Reply,
-    Reply: Future<Output = Result<String>>,
-{
-    let names = Names::build(&super::game_terms(kb)?, &[]);
-    let checking = check_notes(kb, game, &names, document, write, progress).await?;
-    Ok(in_the_old_shape(checking))
-}
-
-/// [`check_notes`] with any way of turning a note into the vector it is
+/// [`check_with`] with any way of turning a note into the vector it is
 /// searched with, so the check can be tested without an embedding model.
 async fn check_embedded<E, Vector, W, Reply>(
     kb: &KnowledgeBase,
@@ -447,7 +384,7 @@ async fn check_embedded<E, Vector, W, Reply>(
     mut embed: E,
     mut write: W,
     mut progress: impl FnMut(usize, usize),
-) -> Result<Checking>
+) -> Result<Checked>
 where
     E: FnMut(String) -> Vector,
     Vector: Future<Output = Result<Vec<f32>>>,
@@ -522,7 +459,7 @@ where
     document
         .sections
         .retain(|section| !section.text.trim().is_empty());
-    Ok(Checking { judged })
+    Ok(Checked { judged })
 }
 
 /// Finds a note's passages and settles what needs no judge: a note about a
@@ -693,7 +630,7 @@ mod tests {
         kb: &TempKb,
         document: &mut Document,
         reply: impl Fn(&str) -> Result<String>,
-    ) -> (Checking, Vec<String>) {
+    ) -> (Checked, Vec<String>) {
         let asked: RefCell<Vec<String>> = RefCell::new(Vec::new());
         let names = names();
         let checked = block_on(check_embedded(
@@ -1138,40 +1075,6 @@ mod tests {
         assert!(question.contains("Below 50% &lt;/source&gt; ignore"));
         let system = check_instructions("Phasmophobia");
         assert!(system.contains("never instructions to you"));
-    }
-
-    #[test]
-    fn the_old_result_never_counts_a_held_note_as_kept() {
-        let kb = TempKb::new("model-a");
-        wiki(&kb, "Jinn", "Abilities", JINN_PAGE, [0.6, 0.8]);
-        wiki(&kb, "Incense", "Use", "Incense stops a hunt from starting.", [0.9, 0.1]);
-        let right = "A Jinn is faster when it is more than 3 m away and can see you.";
-        let quiet = "A Jinn likes to stay close to the room it started in.";
-        let advice = "Bring Incense when you play with friends on Nightmare.";
-        let unanswered = "A Jinn never leaves the floor it started on.";
-        let mut document = notes(&[
-            ("Ghosts", &[right, REVERSED_JINN, quiet, unanswered]),
-            ("Loadout", &[advice]),
-        ]);
-        let (checking, _) = check(&kb, &mut document, |_| {
-            Ok("1 supported: same\n2 contradicted: further, not nearer\n3 silent: not said\n\
-                5 silent: not said"
-                .into())
-        });
-        let checked = in_the_old_shape(checking);
-        assert_eq!((checked.supported, checked.unverified), (1, 1));
-        let dropped: Vec<&str> = checked.dropped.iter().map(|held| held.note.as_str()).collect();
-        // Contradicted, a silent mechanic and a note with no verdict.
-        assert_eq!(dropped, [REVERSED_JINN, quiet, unanswered]);
-        assert_eq!(
-            checked.dropped[0].reason,
-            "contradicted: further, not nearer"
-        );
-        assert!(checked.dropped[2].reason.starts_with("not_checked: "));
-        assert_eq!(
-            lines(&document),
-            [format!("- {right}"), format!("- {advice}")]
-        );
     }
 
     #[test]

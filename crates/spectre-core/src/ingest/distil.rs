@@ -8,7 +8,7 @@
 
 use std::future::Future;
 
-use anyhow::{bail, Result};
+use anyhow::Result;
 
 use super::vet::{self, Verdict, Vetting};
 use crate::kb::{Document, Section};
@@ -331,7 +331,7 @@ fn filed(notes: Vec<(&'static str, String)>) -> Vec<Section> {
 ///
 /// This is for looking at what a local model writes, not for storing: the
 /// names are the wiki's titles without the game profile's short forms, and
-/// the held notes are not given back. Use [`take_notes`] for both.
+/// the held notes are not given back. Use [`notes_with`] for both.
 pub async fn notes(
     ollama: &Ollama,
     model: &str,
@@ -341,7 +341,7 @@ pub async fn notes(
     progress: impl FnMut(usize, usize),
 ) -> Result<Document> {
     let names = Names::build(terms, &[]);
-    let taken = take_notes(
+    let taken = notes_with(
         game,
         terms,
         &names,
@@ -357,35 +357,6 @@ pub async fn notes(
     Ok(taken.document)
 }
 
-/// [`take_notes`] as it was called before notes were checked in code. It is
-/// going away in the task that wires the checks into the command line, which
-/// then gives this name to [`take_notes`]. Until then it keeps the old
-/// callers compiling.
-///
-/// It throws the held notes away, and its names are the wiki's titles
-/// without the game profile's short forms, so do not store what it returns
-/// in new code. As before, it fails when no note is left.
-pub async fn notes_with<W, Reply>(
-    game: &str,
-    terms: &[String],
-    document: Document,
-    part_chars: usize,
-    write: W,
-    progress: impl FnMut(usize, usize),
-) -> Result<Document>
-where
-    W: FnMut(String, String) -> Reply,
-    Reply: Future<Output = Result<String>>,
-{
-    let title = document.title.clone();
-    let names = Names::build(terms, &[]);
-    let taken = take_notes(game, terms, &names, document, part_chars, write, progress).await?;
-    if taken.document.sections.is_empty() {
-        bail!("nothing a player could use was found in '{title}', so nothing was stored");
-    }
-    Ok(taken.document)
-}
-
 /// Notes taken from a document by any writer: `write` is given the
 /// instructions and one part of the source, and returns what the model
 /// wrote. `part_chars` is how much of the source the writer can take at
@@ -396,7 +367,7 @@ where
 /// back as held. A note held from one part is not kept from another. A
 /// source with nothing to keep is not an error: the document then has no
 /// sections, and the caller decides what to do.
-pub async fn take_notes<W, Reply>(
+pub async fn notes_with<W, Reply>(
     game: &str,
     terms: &[String],
     names: &Names,
@@ -542,7 +513,7 @@ mod tests {
     /// and says what it was sent.
     async fn take(document: Document, part_chars: usize, reply: &str) -> (Taken, Vec<String>) {
         let sent = std::cell::RefCell::new(Vec::new());
-        let taken = take_notes(
+        let taken = notes_with(
             "Phasmophobia",
             &[],
             &names(),
@@ -564,7 +535,7 @@ mod tests {
     /// one for every part after that, and says how many parts it was sent.
     async fn take_in_turn(document: Document, part_chars: usize, replies: &[&str]) -> (Taken, usize) {
         let sent = std::cell::Cell::new(0usize);
-        let taken = take_notes(
+        let taken = notes_with(
             "Phasmophobia",
             &[],
             &names(),
@@ -706,28 +677,6 @@ mod tests {
         assert!(taken.held[0].reason.contains("too short"));
         assert!(taken.held[1].reason.contains("too long"));
         assert!(taken.held[1].note.chars().count() > LONGEST_NOTE);
-    }
-
-    #[tokio::test]
-    async fn the_old_call_still_fails_when_no_note_is_left() {
-        let old = |reply: &'static str| {
-            notes_with(
-                "Phasmophobia",
-                &[],
-                video("Salt tips (Some Channel)", TALK),
-                PART_CHARS,
-                move |_system, _user| async move { Ok(reply.to_string()) },
-                |_, _| {},
-            )
-        };
-        let error = old("NONE").await.unwrap_err().to_string();
-        assert!(error.contains("nothing a player could use was found in 'Salt tips (Some Channel)'"));
-        let held = old("- [cooking] The floor shows which way the ghost walked.").await;
-        assert!(held.is_err());
-        let document = old("- [items] Put salt in the hallway next to the room early on.")
-            .await
-            .unwrap();
-        assert_eq!(document.sections.len(), 1);
     }
 
     #[tokio::test]
