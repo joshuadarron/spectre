@@ -26,6 +26,18 @@ pub struct GameProfile {
     #[serde(default)]
     pub sources: Vec<DefaultSource>,
     pub identification: Option<Identification>,
+    /// Other ways players write the game's names, which cannot be worked out
+    /// from the wiki's spelling: short forms and old names.
+    #[serde(default)]
+    pub names: Vec<NameAliases>,
+}
+
+/// One name as the wiki spells it, and other ways players write it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NameAliases {
+    pub name: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -264,6 +276,23 @@ mod tests {
             profile.identification.unwrap().non_entity_titles,
             vec!["Ghost", "Ghost Model"]
         );
+    }
+
+    #[test]
+    fn the_built_in_profile_names_the_short_forms_players_use() {
+        let profile = GameProfile::parse(BUILT_IN[0]).unwrap();
+        let tanglewood = profile
+            .names
+            .iter()
+            .find(|entry| entry.name == "6 Tanglewood Drive")
+            .unwrap();
+        assert_eq!(tanglewood.aliases, vec!["tanglewood"]);
+    }
+
+    #[test]
+    fn a_profile_without_names_has_none() {
+        let profile = GameProfile::parse(OTHER_GAME).unwrap();
+        assert!(profile.names.is_empty());
     }
 
     fn built_in_only() -> LoadedProfiles {

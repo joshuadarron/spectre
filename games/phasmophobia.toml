@@ -129,3 +129,41 @@ aliases = ["freezing temperatures", "freezing temps", "freezing", "freezing temp
 [[identification.traits]]
 name = "Spirit Box"
 aliases = ["spirit box", "spiritbox", "spirit-box"]
+
+# Other ways players write a name, which cannot be worked out from the wiki's
+# spelling: short forms and old names. `name` is the wiki's page title.
+# Plurals, possessives, a leading "The" or house number and punctuation are
+# handled in code and need no entry here. Keep this list short and certain.
+[[names]]
+name = "Incense"
+aliases = ["smudge sticks", "smudge stick", "smudge"]
+[[names]]
+name = "D.O.T.S. Projector"
+aliases = ["dots", "d.o.t.s", "dots projector"]
+[[names]]
+name = "EMF Reader"
+aliases = ["emf"]
+[[names]]
+name = "Ultraviolet"
+aliases = ["uv", "uv light"]
+[[names]]
+name = "Parabolic Microphone"
+aliases = ["parabolic", "para mic"]
+[[names]]
+name = "6 Tanglewood Drive"
+aliases = ["tanglewood"]
+[[names]]
+name = "10 Ridgeview Court"
+aliases = ["ridgeview"]
+[[names]]
+name = "42 Edgefield Road"
+aliases = ["edgefield"]
+[[names]]
+name = "Bleasdale Farmhouse"
+aliases = ["bleasdale"]
+[[names]]
+name = "Grafton Farmhouse"
+aliases = ["grafton"]
+[[names]]
+name = "Sunny Meadows Mental Institution"
+aliases = ["sunny meadows"]
