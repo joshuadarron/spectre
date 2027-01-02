@@ -308,12 +308,19 @@ fn shared_run(note: &str, found: &[Found], with: &Vetting) -> Option<String> {
 
 /// A web address in the note. A note is advice in a sentence or two and has
 /// no reason to send a player anywhere.
+///
+/// Four shapes are looked for: anything with "://", anything starting
+/// "www.", a host with a well-known ending ("example.com"), and a host with
+/// any ending that is followed by a path ("youtu.be/abc", "bit.ly/x").
 fn link_in(note: &str) -> Option<&str> {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     let pattern = PATTERN.get_or_init(|| {
-        Regex::new(
-            r"(?i)\b[a-z][a-z0-9+.-]*://\S*|\bwww\.\S*|\b[a-z0-9-]+\.(?:com|net|org|gg|io|tv)\b\S*",
-        )
+        Regex::new(concat!(
+            r"(?i)\b[a-z][a-z0-9+.-]*://\S*",
+            r"|\bwww\.\S*",
+            r"|\b[a-z0-9-]+\.(?:com|net|org|gg|io|tv)\b\S*",
+            r"|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/\S+",
+        ))
         .expect("the link pattern is valid")
     });
     pattern.find(note).map(|link| link.as_str())
@@ -553,11 +560,17 @@ mod tests {
             "The full list of hiding spots is at https://example.com/spots for every map.",
             "Go to www.example.com to see where the ghost can hide on each map.",
             "There is a map of every hiding spot on example.gg/maps that you can print.",
+            "The full list is at youtu.be/abc123 for anyone who wants every spot.",
+            "Every hiding spot on the map is shown at bit.ly/x if you need it.",
+            "The spots are listed at maps.example.co.uk/phasmo/spots for each map.",
         ] {
             assert!(held(note).contains("link"), "{note}");
         }
         // A full stop inside a sentence or an abbreviation is not a link.
         kept("Use the closet, e.g. the one by the door. The ghost checks it last.");
+        // Nor is a stroke between words or numbers.
+        kept("Hide and/or use Incense when the lights flicker, i.e. when a hunt starts.");
+        kept("The ghost moves at about 1.7 m/s, which is the same speed as a player walking.");
     }
 
     #[test]
