@@ -2,11 +2,19 @@
 //!
 //! Reading notes by hand finds about two wrong ones in twenty-six, far too
 //! few to say how often a check catches a wrong note. Code can make hundreds:
-//! take a note known to be right and change one thing so that it is certainly
-//! wrong. Each change here is small and only made where it is safe, because a
-//! "wrong" note that is in fact still right, or that is wrong only in its
-//! grammar, would spoil the measurement. Where nothing safe applies, no
-//! mutation is made.
+//! take a note known to be right and change one thing so that it is wrong.
+//! Each change here is small and only made where it is safe, because a
+//! "wrong" note that is in fact still right makes a check look worse than it
+//! is, and one that is wrong only in its grammar makes it look better. Where
+//! nothing safe applies, no mutation is made.
+//!
+//! The result is very likely wrong, not certainly wrong, and code cannot
+//! tell the difference. A swapped name is the weakest kind: "A Jinn can hunt
+//! at 50% sanity" is just as true of most other ghosts, so the swapped note
+//! is still right. A changed number or a turned-round claim can also land on
+//! something true by accident. Read a catch rate measured with these notes
+//! as a lower bound, and look at the swapped names a check let through
+//! before counting them as misses.
 //!
 //! Nothing here reads a file, a clock or a random source. Where there is a
 //! choice (which number, which other ghost) it is taken from a hash of the
@@ -382,10 +390,105 @@ fn is_plain_amount(note: &str, start: usize, end: usize, found: &[Found]) -> boo
     true
 }
 
+/// Which way a number may move and still make the note wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Bound {
+    Either,
+    /// After "more than": "more than 9 m" follows from nothing the note
+    /// said, but is true whenever "more than 3 m" is not contradicted, so
+    /// only a smaller number is clearly a different claim.
+    Smaller,
+    /// After "below" or "within": only a larger number.
+    Larger,
+}
+
+const BEFORE_A_FLOOR: &[&str] = &[
+    "more than",
+    "further than",
+    "farther than",
+    "greater than",
+    "higher than",
+    "longer than",
+    "above",
+    "over",
+    "beyond",
+];
+
+const BEFORE_A_CEILING: &[&str] = &[
+    "below",
+    "under",
+    "less than",
+    "fewer than",
+    "lower than",
+    "shorter than",
+    "closer than",
+    "within",
+    "inside",
+];
+
+/// Limits that say too little for any other number to be clearly wrong.
+const BEFORE_A_LOOSE_LIMIT: &[&str] = &[
+    "at least",
+    "at most",
+    "up to",
+    "no more than",
+    "no less than",
+    "no fewer than",
+    "not more than",
+    "not less than",
+    "a minimum of",
+    "a maximum of",
+    "minimum",
+    "maximum",
+];
+
+const AFTER_A_LOOSE_LIMIT: &[&str] = &[
+    " or more",
+    " or less",
+    " or fewer",
+    " or higher",
+    " or lower",
+    " or closer",
+    " or further",
+    " or above",
+    " or below",
+];
+
+/// Which way the number after `before` may move, or `None` when the words
+/// round it make every other number doubtful.
+fn bound(before: &str, after: &str) -> Option<Bound> {
+    let mut before = before.trim_end().to_lowercase();
+    for vague in ["about", "around", "roughly"] {
+        if let Some(rest) = before.strip_suffix(vague) {
+            before = rest.trim_end().to_string();
+        }
+    }
+    let ends_with = |phrases: &[&str]| {
+        phrases.iter().any(|phrase| {
+            before
+                .strip_suffix(phrase)
+                .is_some_and(|rest| !rest.ends_with(char::is_alphabetic))
+        })
+    };
+    let soon: String = after.chars().take(24).collect::<String>().to_lowercase();
+    if ends_with(BEFORE_A_LOOSE_LIMIT) || AFTER_A_LOOSE_LIMIT.iter().any(|p| soon.contains(p)) {
+        return None;
+    }
+    if ends_with(BEFORE_A_FLOOR) {
+        return Some(Bound::Smaller);
+    }
+    if ends_with(BEFORE_A_CEILING) {
+        return Some(Bound::Larger);
+    }
+    Some(Bound::Either)
+}
+
 /// Clearly different ways to write a number: never equal, never negative or
 /// nought, never within 20 percent, with the same count of decimal places.
 /// A share of a whole stays a share of a whole (no "150%" from "50%").
-fn other_values(written: &str, percent: bool) -> Vec<String> {
+/// `word_follows`: a full word comes after ("3 minutes"), so the number
+/// never changes to or from one, which would need "minute".
+fn other_values(written: &str, percent: bool, bound: Bound, word_follows: bool) -> Vec<String> {
     let (whole, fraction) = written.split_once('.').unwrap_or((written, ""));
     let places = fraction.len();
     if (whole.len() > 1 && whole.starts_with('0')) || places > 3 {
@@ -403,11 +506,20 @@ fn other_values(written: &str, percent: bool) -> Vec<String> {
     }
     let one = 10u64.pow(places as u32);
     let hundred = 100 * one;
+    if word_follows && value == one {
+        return Vec::new();
+    }
     let allowed = |other: &u64| {
         let other = *other;
         other > 0
             && 5 * other.abs_diff(value) > value
             && !(percent && value <= hundred && other > hundred)
+            && !(word_follows && other == one)
+            && match bound {
+                Bound::Either => true,
+                Bound::Smaller => other < value,
+                Bound::Larger => other > value,
+            }
     };
 
     let mut others: Vec<u64> = Vec::new();
@@ -455,9 +567,14 @@ fn change_number(note: &str, names: &Names) -> Option<Mutated> {
         if !is_plain_amount(note, start, end, &found) {
             continue;
         }
+        let Some(bound) = bound(&note[..start], &note[end..]) else {
+            continue;
+        };
+        let unit = word_after(&note[end..]);
+        let word_follows = !unit.is_empty() && !UNITS.contains(&unit.to_lowercase().as_str());
         let after = note[end..].trim_start();
         let percent = after.starts_with('%') || first_word(after).eq_ignore_ascii_case("percent");
-        let others = other_values(number.as_str(), percent);
+        let others = other_values(number.as_str(), percent, bound, word_follows);
         if !others.is_empty() {
             options.push((start, end, others));
         }
@@ -486,8 +603,12 @@ enum Guard {
     Helper,
     /// As `Helper`, and "does" must not be the verb itself ("does this").
     Does,
-    /// "cannot" to "can": not "is not only ... but also".
+    /// "cannot" to "can": not "is not only ... but also", and not where the
+    /// rest of the sentence needs the negative ("does not leave any").
     Negative,
+    /// "never" to "always": not where the rest of the sentence needs the
+    /// negative ("never ... at all").
+    Never,
     /// "more" and "less": not "no more", "once more", "more or less".
     Amount,
 }
@@ -517,7 +638,7 @@ const REWRITES: &[&[(&str, &str, Guard)]] = &[
         ("will", "will not", Guard::Helper),
     ],
     &[
-        ("never", "always", Guard::Free),
+        ("never", "always", Guard::Never),
         ("always", "never", Guard::Free),
     ],
     &[
@@ -542,7 +663,60 @@ const REWRITES: &[&[(&str, &str, Guard)]] = &[
 /// to turn the claim round.
 const NOT_AFTER_HELPER: &[&str] = &[
     "not", "no", "never", "only", "also", "still", "even", "always", "just",
+    // Words that cannot start what the helper helps: "as far as you can
+    // before the hunt", "can and will".
+    "before", "after", "when", "while", "until", "and", "or", "to", "in", "on", "at", "if",
 ];
+
+/// Words that only sit well in a negative sentence: "does not leave any
+/// footprints" cannot become "does leave any footprints".
+const NEEDS_A_NEGATIVE: &[&str] = &[
+    "any", "anymore", "either", "yet", "ever", "anything", "anyone", "anybody", "anywhere",
+];
+
+/// Words that open a condition. "If the ghost is not a Demon, use Incense
+/// early" is different advice, not clearly wrong advice.
+const CONDITIONS: &[&str] = &[
+    "if", "when", "whenever", "whether", "where", "while", "unless",
+];
+
+fn lower_words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphabetic())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// Whether the rest of the sentence holds a word that needs the negative
+/// about to be taken away.
+fn needs_a_negative(after: &str) -> bool {
+    let sentence = after.split(['.', '!', '?']).next().unwrap_or("");
+    let words = lower_words(sentence);
+    words
+        .iter()
+        .any(|word| NEEDS_A_NEGATIVE.contains(&word.as_str()))
+        || words
+            .windows(2)
+            .any(|pair| pair[0] == "at" && pair[1] == "all")
+}
+
+/// Whether a condition word comes earlier in the same clause.
+fn in_a_condition(before: &str) -> bool {
+    let clause = before
+        .rsplit([',', ';', ':', '.', '!', '?'])
+        .next()
+        .unwrap_or("");
+    lower_words(clause)
+        .iter()
+        .any(|word| CONDITIONS.contains(&word.as_str()))
+}
+
+/// Whether the helper closes a comparison: "as far as you can", "as much
+/// as it can".
+fn closes_a_comparison(before: &str) -> bool {
+    let words = lower_words(before);
+    words.iter().rev().take(3).any(|word| word == "as")
+}
 
 /// Words after "does" that show it is the verb itself, where "does not"
 /// would not be English.
@@ -608,13 +782,22 @@ fn may_rewrite(note: &str, start: usize, end: usize, guard: Guard) -> bool {
     }
     let previous = word_before(before).to_lowercase();
     let next = word_after(after).to_lowercase();
-    let helper =
-        !next.is_empty() && !NOT_AFTER_HELPER.contains(&next.as_str()) && !starts_sentence(before);
+    let helper = !next.is_empty()
+        && !NOT_AFTER_HELPER.contains(&next.as_str())
+        && !starts_sentence(before)
+        && !in_a_condition(before)
+        && !closes_a_comparison(before);
     match guard {
         Guard::Free => true,
         Guard::Helper => helper,
         Guard::Does => helper && !NOT_AFTER_DOES.contains(&next.as_str()),
-        Guard::Negative => next != "only" && !starts_sentence(before),
+        Guard::Negative => {
+            next != "only"
+                && !starts_sentence(before)
+                && !in_a_condition(before)
+                && !needs_a_negative(after)
+        }
+        Guard::Never => !needs_a_negative(after),
         Guard::Amount => {
             !next.is_empty()
                 && !matches!(next.as_str(), "or" | "and")
@@ -756,8 +939,49 @@ mod tests {
     #[test]
     fn an_is_becomes_an_is_not() {
         assert_eq!(
+            negated("A Jinn is faster at range with the breaker on.").as_deref(),
+            Some("A Jinn is not faster at range with the breaker on.")
+        );
+    }
+
+    #[test]
+    fn a_condition_is_not_negated() {
+        // "when it is not more than 3 m away" is a different condition, not
+        // a clearly wrong one; the amount is turned round instead.
+        assert_eq!(
             negated(JINN).as_deref(),
-            Some("A Jinn speeds up when it is not more than 3 m away with the breaker on.")
+            Some("A Jinn speeds up when it is less than 3 m away with the breaker on.")
+        );
+        for note in [
+            "If the ghost is a Demon, use Incense early.",
+            "If the ghost is not a Demon, save the Incense.",
+            "Hide whenever the ghost can see you clearly.",
+            "Leave the house unless it does not hunt early.",
+        ] {
+            assert_eq!(negated(note), None, "{note}");
+        }
+        // The claim that follows the condition can be.
+        assert_eq!(
+            negated("When the breaker is on, a Jinn is quick at range.").as_deref(),
+            Some("When the breaker is on, a Jinn is not quick at range.")
+        );
+    }
+
+    #[test]
+    fn a_rewrite_that_would_break_the_grammar_is_not_made() {
+        // Not "as you cannot before the hunt starts".
+        assert_eq!(
+            negated("Run as far as you can before the hunt starts.").as_deref(),
+            Some("Run as far as you can after the hunt starts.")
+        );
+        // Not "does leave any footprints".
+        assert_eq!(negated("A Wraith does not leave any footprints."), None);
+        assert_eq!(negated("The ghost never hunts at all above 50%."), None);
+        assert_eq!(negated("A Shade won't hunt near anyone, ever."), None);
+        // Not "cannot and will".
+        assert_eq!(
+            negated("The ghost can and will hunt you in the dark.").as_deref(),
+            Some("The ghost can and will not hunt you in the dark.")
         );
     }
 
@@ -858,8 +1082,8 @@ mod tests {
     fn a_doubtful_rewrite_is_passed_over_for_a_safe_one() {
         // "does this" is not "does not this"; "is off" can be turned round.
         assert_eq!(
-            negated("The ghost does this more often when the breaker is off.").as_deref(),
-            Some("The ghost does this more often when the breaker is not off.")
+            negated("The ghost does this often, and the breaker is off.").as_deref(),
+            Some("The ghost does this often, and the breaker is not off.")
         );
         // "can only" is not "cannot only".
         assert_eq!(
@@ -907,7 +1131,7 @@ mod tests {
             "A Spirit cannot hunt until ",
             " minutes after Incense.",
         );
-        assert!(["9", "6", "1"].contains(&minutes), "{minutes}");
+        assert!(["9", "6"].contains(&minutes), "{minutes}");
 
         let wrong = number(JINN).unwrap();
         let metres = middle(
@@ -915,7 +1139,8 @@ mod tests {
             "A Jinn speeds up when it is more than ",
             " m away with the breaker on.",
         );
-        assert!(["9", "6", "1"].contains(&metres), "{metres}");
+        // After "more than" only a smaller number is clearly wrong.
+        assert_eq!(metres, "1");
     }
 
     #[test]
@@ -926,11 +1151,20 @@ mod tests {
             "A ghost may hunt once average sanity is below ",
             "%.",
         );
-        assert!(["100", "25", "15", "10"].contains(&share), "{share}");
+        // After "below" only a larger number is clearly wrong.
+        assert_eq!(share, "100");
 
         let wrong = number("The Incense works within 6m of the ghost.").unwrap();
         let metres = middle(&wrong, "The Incense works within ", "m of the ghost.");
-        assert!(["18", "12", "3", "2"].contains(&metres), "{metres}");
+        assert!(["18", "12"].contains(&metres), "{metres}");
+
+        let wrong = number("A ghost may hunt once average sanity reaches 50%.").unwrap();
+        let share = middle(
+            &wrong,
+            "A ghost may hunt once average sanity reaches ",
+            "%.",
+        );
+        assert!(["100", "25", "15", "10"].contains(&share), "{share}");
 
         let wrong = number("A Revenant moves at 1.0 m/s when it sees nobody.").unwrap();
         let speed = middle(&wrong, "A Revenant moves at ", " m/s when it sees nobody.");
@@ -947,8 +1181,21 @@ mod tests {
             "2.5", "12.75",
         ] {
             for percent in [false, true] {
-                let others = other_values(written, percent);
+                let others = other_values(written, percent, Bound::Either, false);
                 assert!(!others.is_empty(), "{written}");
+                for (bound, word_follows) in [
+                    (Bound::Smaller, false),
+                    (Bound::Larger, false),
+                    (Bound::Either, true),
+                ] {
+                    for other in other_values(written, percent, bound, word_follows) {
+                        let other: f64 = other.parse().unwrap();
+                        let value: f64 = written.parse().unwrap();
+                        assert!(bound != Bound::Smaller || other < value, "{written}");
+                        assert!(bound != Bound::Larger || other > value, "{written}");
+                        assert!(!word_follows || (other != 1.0 && value != 1.0), "{written}");
+                    }
+                }
                 let value: f64 = written.parse().unwrap();
                 for other in &others {
                     assert_eq!(
@@ -990,6 +1237,78 @@ mod tests {
             "A Spirit cannot hunt until three minutes after Incense.",
         ] {
             assert_eq!(number(note), None, "{note}");
+        }
+    }
+
+    #[test]
+    fn a_number_never_changes_to_or_from_one_before_a_full_word() {
+        // Not "1 minutes", and not "3 minute".
+        assert_eq!(number("The ghost waits 1 minute between its hunts."), None);
+        for note in [
+            "The ghost waits 2 minutes between its hunts.",
+            "The ghost waits 3 minutes between its hunts.",
+            "The ghost waits 5 seconds between its steps.",
+        ] {
+            let wrong = number(note).unwrap();
+            assert!(!wrong.contains(" 1 "), "{wrong}");
+        }
+        // A short unit and a percent sign read the same either way.
+        assert!(number("The ghost must be within 1 m of the player.").is_some());
+        assert!(number("The chance of a hunt goes up by 1% each time.").is_some());
+    }
+
+    #[test]
+    fn a_number_under_a_loose_limit_is_left_alone() {
+        for note in [
+            "Stay at least 3 m away from the ghost room.",
+            "A hunt lasts at most 60 seconds on this map.",
+            "The ghost can roam up to 3 rooms from its own.",
+            "Carry no more than 3 items into the house.",
+            "Wait no less than 20 seconds before moving.",
+            "It hunts at 50% sanity or less on this map.",
+            "There is nothing more than 0 m away from itself.",
+        ] {
+            assert_eq!(number(note), None, "{note}");
+        }
+    }
+
+    #[test]
+    fn a_number_under_a_limit_only_moves_the_way_that_is_wrong() {
+        for (note, before, after, allowed) in [
+            (
+                "It is faster when further than 6 m away.",
+                "It is faster when further than ",
+                " m away.",
+                &["3", "2"][..],
+            ),
+            (
+                "It may hunt when sanity is above 40% here.",
+                "It may hunt when sanity is above ",
+                "% here.",
+                &["20", "12", "8"][..],
+            ),
+            (
+                "The hunt lasts over 30 seconds on this map.",
+                "The hunt lasts over ",
+                " seconds on this map.",
+                &["15", "9", "10", "6"][..],
+            ),
+            (
+                "It may hunt when sanity is under 40% here.",
+                "It may hunt when sanity is under ",
+                "% here.",
+                &["80"][..],
+            ),
+            (
+                "It hears you from less than 9 m away.",
+                "It hears you from less than ",
+                " m away.",
+                &["27", "18"][..],
+            ),
+        ] {
+            let wrong = number(note).unwrap();
+            let value = middle(&wrong, before, after);
+            assert!(allowed.contains(&value), "{note}: {value}");
         }
     }
 
