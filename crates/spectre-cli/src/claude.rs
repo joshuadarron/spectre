@@ -10,10 +10,6 @@
 //! in place of the one asked for, and writes every call down with what it
 //! used.
 
-// `main.rs` still calls the old `write`, so the `Writer` is not used outside
-// the tests yet. The task that moves the call sites over removes this line.
-#![allow(dead_code)]
-
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -29,9 +25,11 @@ use spectre_core::ledger::{self, Call, CallKey, Ledger, Limits, Outcome};
 
 /// The model used when none is named.
 pub const DEFAULT_MODEL: &str = "claude-opus-5-6";
-/// Characters of a source given to Claude at once. A whole video fits, so
-/// advice is never split across two parts.
-pub const PART_CHARS: usize = 300_000;
+/// Characters of a source given to Claude at once. Most videos fit whole,
+/// so advice is rarely split across two parts, and a full part with its
+/// instructions and the longest reply stays well under the limit for one
+/// call (see `Limits`).
+pub const PART_CHARS: usize = 200_000;
 /// The most tokens Claude may write in one reply.
 const MAX_TOKENS: i64 = 16_000;
 /// How many more times a call that failed for a passing reason is sent.
@@ -364,21 +362,6 @@ impl Writer {
         call.outcome = outcome;
         self.ledger.record(&call)?;
         Err(error)
-    }
-}
-
-/// One request with no ledger behind it: nothing is stored, limited or
-/// written down.
-///
-/// Going away. It is here only so `main.rs` builds until its call sites move
-/// to [`Writer::write`]. Do not add callers.
-pub async fn write(client: &Client, model: &str, system: String, user: String) -> Result<String> {
-    let reply = send(client, request(model, system, user))
-        .await
-        .map_err(|failure| failure.error)?;
-    match fault(model, &reply) {
-        Some((_, reason)) => Err(anyhow!(reason)),
-        None => Ok(reply.text),
     }
 }
 
