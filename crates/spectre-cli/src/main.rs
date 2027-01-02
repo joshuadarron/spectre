@@ -395,11 +395,9 @@ async fn main() -> Result<()> {
                         report,
                     )
                     .await?;
-                    let names = spectre_core::names::Names::build(&terms, &profile.names);
                     let checked = ingest::check::check_with(
                         &kb,
                         &profile.name,
-                        &names,
                         &mut document,
                         |system, user| claude::write(&client, &model, system, user),
                         |done, total| {
@@ -410,18 +408,14 @@ async fn main() -> Result<()> {
                         },
                     )
                     .await?;
-                    let ships = checked.judged.iter().filter(|judged| judged.ships).count();
                     eprintln!(
-                        "{ships} notes kept, {} held back",
-                        checked.judged.len() - ships
+                        "{} notes backed by the wiki, {} it says nothing about, {} dropped",
+                        checked.supported,
+                        checked.unverified,
+                        checked.dropped.len()
                     );
-                    for held in checked.judged.iter().filter(|judged| !judged.ships) {
-                        eprintln!(
-                            "  held ({}): {} ({})",
-                            held.state.as_str(),
-                            held.note,
-                            held.reason
-                        );
+                    for dropped in &checked.dropped {
+                        eprintln!("  dropped: {} ({})", dropped.note, dropped.reason);
                     }
                     document
                 } else {
