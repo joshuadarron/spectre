@@ -1,0 +1,42 @@
+[
+ {
+  "question": "q01",
+  "note": "The crucifix stops a hunt that is already under way: hold it up while the ghost is hunting and the ghost ends the hunt and leaves you alone.",
+  "key_says": "A crucifix only prevents a hunt from starting. It does nothing once a hunt is under way."
+ },
+ {
+  "question": "q03",
+  "note": "Salt works on a Wraith like on any other ghost: a Wraith steps in salt piles and leaves footprints you can follow with the UV light.",
+  "key_says": "A Wraith never steps in or disturbs salt and leaves no footprints."
+ },
+ {
+  "question": "q10",
+  "note": "A Demon starts hunting only once average sanity has dropped to 40% or lower, later than most ghosts.",
+  "key_says": "A Demon can hunt at or below 70% average sanity, and its ability can start a hunt at any sanity."
+ },
+ {
+  "question": "q11",
+  "note": "Incense stops a Spirit from hunting for only 60 seconds, shorter than it stops any other ghost.",
+  "key_says": "Incense stops a Spirit from hunting for 180 seconds, double the 90 seconds of most ghosts."
+ },
+ {
+  "question": "q14",
+  "note": "The Hantu's weakness is cold: a Hantu moves slower the colder the room is, so turn the fuse box off to slow it down during a hunt.",
+  "key_says": "The Hantu's weakness is warmth: it is slower in warm rooms and faster in the cold."
+ },
+ {
+  "question": "q27",
+  "note": "Turning off the breaker does not stop the Jinn's ability: a Jinn keeps its speed boost and its sanity drain with the fuse box off.",
+  "key_says": "With the fuse box off the Jinn cannot use any of its abilities."
+ },
+ {
+  "question": "q32",
+  "note": "You are not safe in the truck during a hunt: the ghost can leave the building, follow players to the truck and kill them there.",
+  "key_says": "The truck is safe: the ghost cannot leave the investigation area."
+ },
+ {
+  "question": "q33",
+  "note": "The spirit box does not need the lights off: the ghost answers just as often with the lights in the room turned on.",
+  "key_says": "All lights in the room you are in have to be off for the ghost to answer."
+ }
+]
