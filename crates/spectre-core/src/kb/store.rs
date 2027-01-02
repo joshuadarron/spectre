@@ -724,6 +724,38 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Chunks of the wiki and the developer's own sources only, ranked by
+    /// similarity to `query`, best first, each with its similarity.
+    ///
+    /// With `title`, only the chunks of the sources with that title, in any
+    /// letter case: the passages of one named page. Notes taken from videos
+    /// and forum posts, and the player's own files, are never returned,
+    /// because this ranking is what notes are checked against.
+    pub fn reference_ranking(
+        &self,
+        title: Option<&str>,
+        query: &[f32],
+        limit: usize,
+    ) -> Result<Vec<(f32, i64)>> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT c.id, c.embedding FROM chunks c JOIN sources s ON s.id = c.source_id
+             WHERE s.authority IN ('wiki', 'official')
+               AND (?1 IS NULL OR s.title = ?1 COLLATE NOCASE)",
+        )?;
+        let mut rows = statement.query([title])?;
+        let mut scored: Vec<(f32, i64)> = Vec::new();
+        while let Some(row) = rows.next()? {
+            let id: i64 = row.get(0)?;
+            let blob = row.get_ref(1)?.as_blob()?;
+            scored.push((dot(query, blob), id));
+        }
+        // Ties broken by id so the passages read are the same run to run.
+        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        scored.truncate(limit);
+        Ok(scored)
+    }
+
     pub fn chunk(&self, chunk_id: i64) -> Result<Option<StoredChunk>> {
         Ok(self
             .conn()

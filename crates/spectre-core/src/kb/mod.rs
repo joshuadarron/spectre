@@ -486,6 +486,76 @@ impl KnowledgeBase {
         Ok(hits)
     }
 
+    /// The vector a text is searched with. Kept apart from the lookups
+    /// below so that they can be given a vector and need no embedding model.
+    pub async fn query_vector(&self, text: &str) -> Result<Vec<f32>> {
+        self.check_embedding_model()?;
+        let (_, query_prefix) = embedding_prefixes(&self.embedding_model);
+        Ok(self
+            .ollama
+            .embed(&self.embedding_model, &[format!("{query_prefix}{text}")])
+            .await?
+            .pop()
+            .unwrap_or_default())
+    }
+
+    /// The passages of the wiki page (or developer's page) titled `title`
+    /// that are closest to `vector`, best first. Empty when there is no such
+    /// page.
+    ///
+    /// A note about the Jinn has to be read against the Jinn's own page.
+    /// The ordinary search cannot promise that: other pages and earlier
+    /// notes compete for its few places.
+    pub fn page_passages(&self, title: &str, vector: &[f32], limit: usize) -> Result<Vec<Hit>> {
+        self.reference_hits(Some(title), vector, limit, &[])
+    }
+
+    /// The wiki and developer passages closest to `vector`, best first,
+    /// leaving out the chunks in `already_chosen`.
+    ///
+    /// Unlike [`Self::search`] this never returns notes or the player's own
+    /// files, and patch notes are not pushed down: a note is checked against
+    /// what the developer wrote as much as against the wiki.
+    pub fn reference_passages(
+        &self,
+        vector: &[f32],
+        limit: usize,
+        already_chosen: &[i64],
+    ) -> Result<Vec<Hit>> {
+        self.reference_hits(None, vector, limit, already_chosen)
+    }
+
+    fn reference_hits(
+        &self,
+        title: Option<&str>,
+        vector: &[f32],
+        limit: usize,
+        already_chosen: &[i64],
+    ) -> Result<Vec<Hit>> {
+        let ranked = self
+            .store
+            .reference_ranking(title, vector, limit + already_chosen.len())?;
+        let mut hits = Vec::new();
+        for (score, id) in ranked {
+            if hits.len() == limit {
+                break;
+            }
+            if already_chosen.contains(&id) {
+                continue;
+            }
+            if let Some(chunk) = self.store.chunk(id)? {
+                hits.push(Hit {
+                    chunk_id: chunk.chunk_id,
+                    section: chunk.section,
+                    text: chunk.text,
+                    score,
+                    source: chunk.source.into(),
+                });
+            }
+        }
+        Ok(hits)
+    }
+
     /// The opening chunks of the patch notes for the newest game version
     /// (no newer than `pinned_version`, when one is set), official first.
     ///
@@ -781,9 +851,17 @@ pub(crate) mod testing {
         }
 
         pub(crate) fn seed(&self, document: &Document) -> i64 {
+            self.seed_at(document, &[&[1.0, 0.0]])
+        }
+
+        /// [`Self::seed`] with a vector for each chunk in turn, for tests
+        /// that rank by similarity. The last vector is used for any chunks
+        /// left over.
+        pub(crate) fn seed_at(&self, document: &Document, vectors: &[&[f32]]) -> i64 {
             let chunks: Vec<(Chunk, Vec<f32>)> = chunk_sections(&document.sections)
                 .into_iter()
-                .map(|chunk| (chunk, vec![1.0, 0.0]))
+                .enumerate()
+                .map(|(index, chunk)| (chunk, vectors[index.min(vectors.len() - 1)].to_vec()))
                 .collect();
             self.store
                 .write_document(
@@ -1040,6 +1118,104 @@ mod tests {
         // Already part-way: the marker stays until a reindex finishes.
         assert!(!needs_reindex_marker(Some("reindexing:model-b"), "model-b"));
         assert!(!needs_reindex_marker(Some("reindexing:model-b"), "model-a"));
+    }
+
+    fn reference(uri: &str, title: &str, authority: &str, sections: &[(&str, &str)]) -> Document {
+        Document {
+            uri: uri.to_string(),
+            kind: "wiki".into(),
+            title: title.to_string(),
+            authority: authority.to_string(),
+            sections: sections
+                .iter()
+                .map(|(heading, text)| Section {
+                    heading: heading.to_string(),
+                    text: text.to_string(),
+                })
+                .collect(),
+            ..Document::default()
+        }
+    }
+
+    #[test]
+    fn the_passages_of_a_named_page_are_its_own_ranked_by_closeness() {
+        let kb = TempKb::new("model-a");
+        kb.seed_at(
+            &reference(
+                "https://wiki/Jinn",
+                "Jinn",
+                "wiki",
+                &[
+                    ("Behaviour", "A Jinn is territorial."),
+                    ("Speed", "A Jinn is faster when further than 3 m away."),
+                    ("Trivia", "Jinn come from folklore."),
+                ],
+            ),
+            &[&[0.5, 0.5], &[0.9, 0.1], &[0.0, 1.0]],
+        );
+        // Closer to the question than anything on the Jinn page.
+        kb.seed_at(
+            &reference("https://wiki/Oni", "Oni", "wiki", &[("Speed", "An Oni is fast.")]),
+            &[&[1.0, 0.0]],
+        );
+
+        let hits = kb.page_passages("jinn", &[1.0, 0.0], 2).unwrap();
+        let sections: Vec<&str> = hits.iter().map(|hit| hit.section.as_str()).collect();
+        assert_eq!(sections, ["Speed", "Behaviour"]);
+        assert!(hits.iter().all(|hit| hit.source.title == "Jinn"));
+        assert!(hits[0].score > hits[1].score);
+        assert!(kb.page_passages("Banshee", &[1.0, 0.0], 2).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_page_of_notes_is_never_a_named_page() {
+        let kb = TempKb::new("model-a");
+        kb.seed_at(
+            &reference("https://video/1", "Jinn", "community", &[("Ghosts", "A Jinn is slow.")]),
+            &[&[1.0, 0.0]],
+        );
+        kb.seed_at(
+            &reference("file:///jinn.txt", "Jinn", "user", &[("Jinn", "My own Jinn notes.")]),
+            &[&[1.0, 0.0]],
+        );
+        assert!(kb.page_passages("Jinn", &[1.0, 0.0], 2).unwrap().is_empty());
+        assert!(kb.reference_passages(&[1.0, 0.0], 4, &[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn reference_passages_come_from_the_wiki_and_the_developer_only() {
+        let kb = TempKb::new("model-a");
+        kb.seed_at(
+            &reference("https://video/1", "Notes from a video", "community", &[("Ghosts", "A Jinn is slow.")]),
+            &[&[1.0, 0.0]],
+        );
+        let mut patch = reference(
+            "https://steam/1",
+            "Update v0.9",
+            "official",
+            &[("Changes", "The Jinn now drains 25% sanity.")],
+        );
+        patch.category = Some("updates".into());
+        patch.game_version = Some("0.9.0".into());
+        kb.seed_at(&patch, &[&[0.9, 0.1]]);
+        let wiki = kb.seed_at(
+            &reference("https://wiki/Jinn", "Jinn", "wiki", &[("Speed", "A Jinn is fast.")]),
+            &[&[0.8, 0.2]],
+        );
+
+        let hits = kb.reference_passages(&[1.0, 0.0], 4, &[]).unwrap();
+        let titles: Vec<&str> = hits.iter().map(|hit| hit.source.title.as_str()).collect();
+        // The patch note is closer and is not pushed below the wiki page.
+        assert_eq!(titles, ["Update v0.9", "Jinn"]);
+
+        let chosen: Vec<i64> = hits
+            .iter()
+            .filter(|hit| hit.source.id == wiki)
+            .map(|hit| hit.chunk_id)
+            .collect();
+        let rest = kb.reference_passages(&[1.0, 0.0], 1, &chosen).unwrap();
+        assert_eq!(rest.len(), 1);
+        assert_eq!(rest[0].source.title, "Update v0.9");
     }
 
     #[test]
